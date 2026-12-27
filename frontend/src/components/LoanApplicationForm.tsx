@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-// Legacy encryption service removed
 import { HybridEncryptionService } from '../services/hybridEncryptionService';
 import './LoanApplicationForm.css';
+
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
 
 interface LoanApplication {
   customerId: string;
@@ -70,23 +71,19 @@ const LoanApplicationForm: React.FC = () => {
       // Get frontend public key for response encryption
       const frontendPublicKey = await HybridEncryptionService.getFrontendPublicKeyJWK();
 
-      const response = await axios.post('http://localhost:8080/api/encrypted/loan', {
-        jwe: encryptedPayload.jwe,
-        aad: encryptedPayload.aad
+      const response = await axios.post(`${API_URL}/api/encrypted/loan`, {
+        jwe: encryptedPayload.jwe
       }, {
         headers: {
           'X-Frontend-Public-Key': JSON.stringify(frontendPublicKey)
         }
       });
 
-      // Check if response is encrypted
-      let responseData;
-      if (response.data.encrypted && response.data.jwe) {
-        console.log('Received encrypted response, decrypting...');
-        responseData = await HybridEncryptionService.decryptResponse(response.data.jwe);
-      } else {
-        responseData = response.data;
+      // A plaintext success response is not accepted
+      if (!response.data.jwe) {
+        throw new Error('Server response was not encrypted');
       }
+      const responseData = await HybridEncryptionService.decryptResponse(response.data.jwe);
 
       setDecryptedResponse(responseData);
       setSuccess(`Loan application submitted successfully using ${responseData.encryptionMethod || 'Unknown encryption'}!`);
@@ -119,7 +116,6 @@ const LoanApplicationForm: React.FC = () => {
       setDecryptedResponse({
         ...formData,
         encryptionMethod: 'JWE (AES-256-GCM + RSA-OAEP-256)',
-        aad: encryptedPayload.aad,
         note: 'Frontend encryption test - decryption requires backend'
       });
     } catch (err: any) {

@@ -2,11 +2,9 @@ import { CompactEncrypt, compactDecrypt, importJWK } from 'jose';
 
 export interface EncryptedPayload {
   jwe: string;
-  aad: {
-    nonce: string;
-    ts: number;
-  };
 }
+
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
 
 export class HybridEncryptionService {
   private static backendPublicKey: any = null;
@@ -25,7 +23,7 @@ export class HybridEncryptionService {
           publicExponent: new Uint8Array([1, 0, 1]),
           hash: 'SHA-256',
         },
-        true,
+        false, // private key cannot be exported; the public key always can
         ['encrypt', 'decrypt']
       );
       this.frontendKeyId = crypto.randomUUID();
@@ -33,7 +31,7 @@ export class HybridEncryptionService {
 
       // Fetch backend public key for request encryption
       console.log('Fetching JWKS from backend...');
-      const response = await fetch('http://localhost:8080/.well-known/jwks.json');
+      const response = await fetch(`${API_URL}/.well-known/jwks.json`);
 
       if (!response.ok) {
         throw new Error(`Failed to fetch JWKS: ${response.status} ${response.statusText}`);
@@ -72,34 +70,22 @@ export class HybridEncryptionService {
     }
 
     try {
-      // Create minimal AAD for anti-replay protection
-      const aad = {
-        nonce: crypto.randomUUID(),
-        ts: Date.now()
-      };
-
       // Convert data to JSON string
       const plaintext = new TextEncoder().encode(JSON.stringify(data));
 
-      console.log('Creating JWE with AES-256-GCM + RSA-OAEP-256...');
+      // ts and nonce sit in the protected header, which the GCM tag authenticates
+      const jwe = await new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: 'RSA-OAEP-256',
+          enc: 'A256GCM',
+          kid: this.keyId,
+          typ: 'JWE',
+          ts: Date.now(),
+          nonce: crypto.randomUUID()
+        })
+        .encrypt(this.backendPublicKey);
 
-      // Create JWE using hybrid encryption (to backend)
-      const encrypt = new CompactEncrypt(plaintext);
-      encrypt.setProtectedHeader({
-        alg: 'RSA-OAEP-256',
-        enc: 'A256GCM',
-        kid: this.keyId,
-        typ: 'JWE'
-      });
-      // Note: AAD is included in protected header for JWE
-      const jwe = await encrypt.encrypt(this.backendPublicKey);
-
-      console.log('JWE created successfully');
-
-      return {
-        jwe,
-        aad
-      };
+      return { jwe };
 
     } catch (error) {
       console.error('Encryption error:', error);

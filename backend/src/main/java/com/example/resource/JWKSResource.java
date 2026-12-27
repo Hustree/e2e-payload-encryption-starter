@@ -30,7 +30,7 @@ public class JWKSResource {
             LOG.infof("Serving JWKS endpoint with key ID: %s", keyManager.getKeyId());
             
             return Response.ok(jwks)
-                    .header("Cache-Control", "public, max-age=86400") // Cache for 24 hours
+                    .header("Cache-Control", "no-store") // the key changes on every restart
                     .build();
                     
         } catch (Exception e) {
@@ -38,7 +38,6 @@ public class JWKSResource {
             
             Map<String, String> error = new HashMap<>();
             error.put("error", "Failed to generate JWKS");
-            error.put("message", e.getMessage());
             
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                     .entity(error)

@@ -9,6 +9,7 @@ import org.jboss.logging.Logger;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Map;
+import java.util.UUID;
 
 @ApplicationScoped
 public class RSAKeyManager {
@@ -32,10 +33,9 @@ public class RSAKeyManager {
     }
     
     private void generateKeyPair() throws Exception {
-        // Use fixed key ID temp - prod lvl would use UUID.randomUUID().toString() -- Joshua Bascos
-        keyId = "2de32220-95a6-476f-8a35-749ba008185f"; // kid: FE and BE agree on which key is in use
+        keyId = UUID.randomUUID().toString(); // a new key pair gets a new kid
         
-        rsaKey = new RSAKeyGenerator(2048) // JB: 2048-bit RSA key pair
+        rsaKey = new RSAKeyGenerator(2048)
                 .keyID(keyId)
                 .keyUse(com.nimbusds.jose.jwk.KeyUse.ENCRYPTION)
                 .algorithm(com.nimbusds.jose.Algorithm.parse("RSA-OAEP-256"))

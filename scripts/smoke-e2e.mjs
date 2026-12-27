@@ -50,17 +50,19 @@ async function main() {
     term: 24,
     purpose: 'End-to-end smoke test',
   };
-  const aad = { nonce: crypto.randomUUID(), ts: Date.now() };
-
   const jwe = await new CompactEncrypt(
     new TextEncoder().encode(JSON.stringify(loan)),
   )
-    .setProtectedHeader({ alg: 'RSA-OAEP-256', enc: 'A256GCM', kid: beKeyJwk.kid })
-    .setAdditionalAuthenticatedData(new TextEncoder().encode(JSON.stringify(aad)))
+    .setProtectedHeader({
+      alg: 'RSA-OAEP-256',
+      enc: 'A256GCM',
+      kid: beKeyJwk.kid,
+      ts: Date.now(),
+      nonce: crypto.randomUUID(),
+    })
     .encrypt(beKey);
 
-  console.log(`[smoke] request JWE (first 60): ${jwe.slice(0, 60)}...`);
-  console.log(`[smoke] aad: ${JSON.stringify(aad)}\n`);
+  console.log(`[smoke] request JWE (first 60): ${jwe.slice(0, 60)}...\n`);
 
   // 4. POST
   const res = await fetch(`${API_BASE}/api/encrypted/loan`, {
@@ -69,7 +71,7 @@ async function main() {
       'Content-Type': 'application/json',
       'X-Frontend-Public-Key': JSON.stringify(feJwk),
     },
-    body: JSON.stringify({ jwe, aad }),
+    body: JSON.stringify({ jwe }),
   });
   if (!res.ok) {
     console.error(`[smoke] ERROR ${res.status}: ${await res.text()}`);
