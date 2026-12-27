@@ -57,7 +57,7 @@ cd frontend && npx playwright test
    - Decrypt with `HybridEncryptionService.decryptRequest(...)`, which also checks `ts` and `nonce`
    - Never log the decrypted payload
 2. Frontend:
-   - Add an API call in `frontend/src/services/` — use `HybridEncryptionService.encryptData(...)` and `decryptResponse(...)`
+   - Add an API call in `frontend/src/services/`: use `HybridEncryptionService.encryptData(...)` and `decryptResponse(...)`
    - Never call `fetch` with a plaintext body for this kind of endpoint
 3. Docs:
    - Update [`docs/api.md`](docs/api.md) with the endpoint's plaintext request/response shapes

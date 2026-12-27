@@ -45,7 +45,7 @@ frontend/
 - `initializeKeys()` — generates the frontend RSA key pair and fetches the backend JWKS. Call once at app boot.
 - `encryptData(data)` returns `{ jwe }` to send as the POST body.
 - `decryptResponse(encryptedResponse)` — takes the backend's `{ encrypted: true, jwe }` and returns the plaintext object.
-- `getFrontendPublicKeyJWK()` — returns the JWK to send in the `X-Frontend-Public-Key` header.
+- `getFrontendPublicKeyJWK()`: returns the JWK to send in the `X-Frontend-Public-Key` header.
 
 Wrap all encrypted API calls through this service. Don't import `jose` directly from components.
 
@@ -55,7 +55,7 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
    - Import the encryption service
    - Call `encryptData(requestData)` to get `{ jwe }`
    - POST with `X-Frontend-Public-Key: JSON.stringify(await getFrontendPublicKeyJWK())` and body `{ jwe }`
-   - On 2xx, call `decryptResponse(responseBody.jwe)` — the plaintext shape is your return type
+   - On 2xx, call `decryptResponse(responseBody.jwe)`: the plaintext shape is your return type
 2. In the component, await the service function and render the plaintext result.
 3. Never render or log the raw JWE in production — it doesn't leak plaintext, but it does leak traffic patterns.
 
@@ -81,4 +81,4 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 
 - `package.json` scripts — `react-scripts` builds assume the default layout.
 - `tsconfig.json` — CRA controls most of the options; overriding can break the build.
-- `services/hybridEncryptionService.ts` — core encryption module. Any change here requires a test covering happy path + response decryption.
+- `services/hybridEncryptionService.ts`: core encryption module. Any change here requires a test covering happy path + response decryption.

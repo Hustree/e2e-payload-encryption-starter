@@ -71,7 +71,7 @@ The JWE's plaintext, once decrypted by the backend, is:
 }
 ```
 
-**Response — 201 (encrypted)**
+**Response, 201 (encrypted)**
 
 ```json
 {
