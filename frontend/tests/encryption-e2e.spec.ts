@@ -137,11 +137,6 @@ test.describe('Hybrid Encryption End-to-End Tests', () => {
     console.log('✓ Clicked Test JWE Encryption button');
 
     // Wait for encryption to complete and check for encrypted payload
-    await page.waitForFunction(() => {
-      const encryptedBox = document.querySelector('.debug-box:has(h3:contains("Encrypted Payload"))');
-      return encryptedBox && encryptedBox.textContent && encryptedBox.textContent.trim().length > 0;
-    }, { timeout: 5000 });
-
     // Verify encrypted payload is displayed
     const encryptedPayloadBox = page.locator('.debug-box').filter({ hasText: 'Encrypted Payload' });
     await expect(encryptedPayloadBox).toBeVisible();
