@@ -233,7 +233,7 @@ The backend tells the browser: "It's OK, localhost:3000 is allowed to talk to me
 
 ```properties
 # Backend configuration
-quarkus.http.cors=true
+quarkus.http.cors.enabled=true
 quarkus.http.cors.origins=http://localhost:3000  # Allow frontend
 ```
 

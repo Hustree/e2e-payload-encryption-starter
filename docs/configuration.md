@@ -9,7 +9,7 @@ All backend knobs live in [`backend/src/main/resources/application.properties`](
 | Property | Default | Effect |
 |---|---|---|
 | `quarkus.http.port` | `8080` | HTTP port the backend binds to |
-| `quarkus.http.cors` | `true` | Enables CORS handling |
+| `quarkus.http.cors.enabled` | `true` | Enables CORS handling |
 | `quarkus.http.cors.origins` | `http://localhost:3000` | Comma-separated allowlist. **Never set to `*` in production.** |
 | `quarkus.http.cors.headers` | `origin, content-type, accept, authorization, x-requested-with, x-frontend-public-key` | Headers browsers may send. Must include `x-frontend-public-key`. |
 | `quarkus.http.cors.methods` | `GET, POST, PUT, DELETE, OPTIONS, HEAD` | Methods the browser preflight is allowed to surface |
