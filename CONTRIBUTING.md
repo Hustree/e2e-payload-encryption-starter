@@ -46,7 +46,7 @@ Scopes: `backend`, `frontend`, `crypto`, `api`, `docs`, `ci`. Multiple scopes al
 
 ## What not to do
 
-- Don't weaken the replay protection (timestamp/AAD checks).
+- Don't weaken the freshness check (`ts` in the protected header) or the pinned algorithms.
 - Don't commit a real encryption key or private JWK to the repo. `.env*` files are gitignored; use `.env.example` for placeholders.
 - Don't log decrypted payloads or key material at any level. Redact in structured logs.
 - Don't set `quarkus.http.cors.origins=*` — CORS is the last wall between the frontend and arbitrary origins.

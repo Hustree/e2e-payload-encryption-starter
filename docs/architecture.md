@@ -24,11 +24,11 @@ sequenceDiagram
 
     Note over FE: User submits loan form
     FE->>FE: Encrypt JSON → JWE (RSA-OAEP-256 + A256GCM)
-    FE->>FE: Attach AAD { nonce, ts }
+    Note over FE: ts + nonce go in the protected header
 
-    FE->>BE: POST /api/encrypted/loan<br/>body: { jwe, aad }<br/>header: X-Frontend-Public-Key (frontend JWK)
+    FE->>BE: POST /api/encrypted/loan<br/>body: { jwe }<br/>header: X-Frontend-Public-Key (frontend JWK)
     BE->>BE: Decrypt JWE with backend private key
-    BE->>BE: Validate AAD timestamp (±60s)
+    BE->>BE: Check header timestamp (±60s)
     BE->>BE: Process loan → response JSON
     BE->>BE: Import frontend JWK from header
     BE->>BE: Encrypt response → JWE with frontend public key
@@ -42,14 +42,9 @@ sequenceDiagram
 
 TLS only protects data between the browser and whatever terminates TLS — typically a load balancer, CDN, or reverse proxy. Once terminated, the plaintext is visible to every intermediary in the request path: access logs, WAFs, sidecars, and any compromised node between the edge and the application container.
 
-End-to-end payload encryption defends against:
+Payload encryption keeps bodies unreadable to parties that only read traffic after TLS has ended: proxy or CDN body logs, passive sidecar taps, APM traces and debug dumps. It does not stop a party that can change traffic. See the threat model in the [README](../README.md#threat-model).
 
-- TLS-terminating proxies or CDNs logging request bodies
-- Sidecar containers or service meshes with request inspection
-- Infrastructure-level MITM inside a trusted network boundary
-- Accidental plaintext in error logs, APM traces, or debug dumps
-
-TLS still matters — it provides transport integrity, authenticity of the backend hostname, and protects metadata (headers, URL). JWE sits on top, not instead.
+TLS is still required. JWE sits on top of it, not instead.
 
 ## Backend package layout
 
@@ -57,10 +52,9 @@ TLS still matters — it provides transport integrity, authenticity of the backe
 com.example
 ├── crypto/
 │   ├── RSAKeyManager.java          generates + serves the backend RSA key pair
-│   ├── HybridEncryptionService.java JWE encrypt/decrypt (Nimbus JOSE+JWT)
-│   └── AESCryptoService.java       legacy AES-CBC path (documented for comparison)
+│   └── HybridEncryptionService.java JWE encrypt/decrypt (Nimbus JOSE+JWT)
 ├── model/
-│   ├── EncryptedPayload.java       { jwe, aad { nonce, ts } }
+│   ├── EncryptedPayload.java       { jwe }
 │   └── LoanApplication.java        decrypted domain record
 └── resource/
     ├── JWKSResource.java           GET /.well-known/jwks.json
@@ -75,8 +69,7 @@ frontend/src
 ├── components/
 │   └── LoanApplicationForm.tsx     form + submit + render result
 └── services/
-    ├── hybridEncryptionService.ts  JWE encrypt/decrypt (jose library)
-    └── encryptionService.ts        legacy AES-CBC path
+    └── hybridEncryptionService.ts  JWE encrypt/decrypt (jose library)
 ```
 
 ## Keys — who holds what
@@ -93,11 +86,11 @@ The AES key is **ephemeral per payload** — each request generates a new one, w
 
 ## Replay protection
 
-Every request carries an AAD block `{ nonce, ts }` that is:
+Every request carries `ts` and `nonce` in the JWE protected header, which is:
 
-- Integrity-protected by the GCM auth tag (tampering breaks decryption)
+- Authenticated by the GCM tag (changing it breaks decryption)
 - Validated server-side: `ts` must be within ±60s of server time
-- Nonce uniqueness is not enforced in this POC — add a short-TTL nonce store in production
+- Nonce uniqueness is not enforced in this POC, so a replay inside the window succeeds
 
 ## What this repo does NOT do (by design)
 

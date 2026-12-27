@@ -60,7 +60,7 @@ A design pattern for hybrid encryption:
 3. **Send both** together
 
 - **Used by**: Cloud KMS services (AWS KMS, Azure Key Vault)
-- **Benefits**: Single expensive RSA operation per payload (~200µs target)
+- **Benefits**: Single expensive RSA operation per payload
 - **In our POC**: This is exactly what we implement
 
 ---
@@ -109,7 +109,7 @@ A design pattern for hybrid encryption:
 
 - **What it is**: A unique identifier for each encryption key
 - **Purpose**: Allows key rotation and multiple keys
-- **In our POC**: `"2de32220-95a6-476f-8a35-749ba008185f"`
+- **In our POC**: `a random id per backend start`
 - **Usage**: Frontend includes kid in JWE header, backend uses it to select correct key
 
 ### **Key Rotation**
@@ -117,7 +117,7 @@ A design pattern for hybrid encryption:
 
 - **Why**: Limits damage if a key is compromised
 - **How**: Generate new keys, update JWKS endpoint, phase out old keys
-- **In our POC**: Fixed key for demo, but production would rotate keys
+- **In our POC**: A new key on each restart; production would use managed keys
 
 ---
 
@@ -126,11 +126,11 @@ A design pattern for hybrid encryption:
 ### **AAD (Additional Authenticated Data)**
 **AAD** = **Additional Authenticated Data**.
 
-- **What it is**: Extra metadata included in AES-GCM encryption
+- **What it is**: Extra data that AES-GCM authenticates. In compact JWE it is the protected header
 - **Properties**: Not encrypted, but integrity-protected
 - **Examples**: nonce, timestamp, HTTP path
 - **Purpose**: Prevents replay attacks or out-of-context use
-- **In our POC**: `{ nonce: crypto.randomUUID(), ts: Date.now() }`
+- **In our POC**: `ts` and `nonce` in the protected header
 
 ### **Nonce**
 **Nonce** = **"Number used once"**.
@@ -144,7 +144,7 @@ A design pattern for hybrid encryption:
 **Replay Protection** = **Prevents replay attacks**.
 
 - **What it is**: Prevents an attacker from taking an old valid message and resending it
-- **How achieved**: Timestamps + nonces inside AAD
+- **How achieved**: Timestamps inside the protected header (nonces are not stored yet)
 - **In our POC**: 60-second timestamp validation
 - **Example**: If request is older than 60 seconds, it's rejected
 
@@ -165,7 +165,6 @@ A design pattern for hybrid encryption:
 
 - **What it is**: Encrypt data with fast symmetric key, encrypt that key with slow asymmetric key
 - **Performance**: Single expensive RSA operation per payload
-- **Target**: ~200µs encryption latency (fintech requirement)
 - **Why efficient**: Only small AES key needs RSA encryption, not the entire payload
 
 ### **Compact Serialization**
@@ -274,7 +273,7 @@ A design pattern for hybrid encryption:
 **FIPS 140-2** = **Federal Information Processing Standard**.
 
 - **What it is**: US government standard for cryptographic modules
-- **Compliance**: Our algorithms (RSA-OAEP-256, AES-256-GCM) are FIPS-compliant
+- **Compliance**: The algorithms are FIPS-approved. This project does not use a validated module and makes no compliance claim
 - **Importance**: Required for government and financial systems
 
 ### **PCI DSS**
@@ -315,31 +314,6 @@ A design pattern for hybrid encryption:
 - **What it is**: JavaScript with static type checking
 - **Benefits**: Catch errors at compile time, better IDE support
 - **In our POC**: Frontend is written in TypeScript
-
----
-
-## **Performance Metrics**
-
-### **Latency**
-**Latency** = **Time delay in operations**.
-
-- **Target**: ~200µs encryption latency (fintech requirement)
-- **Achieved**: ~180µs in our POC
-- **Measurement**: Time from encryption start to completion
-
-### **Throughput**
-**Throughput** = **Operations per second**.
-
-- **AES-256-GCM**: Very high throughput (thousands of ops/sec)
-- **RSA-2048**: Lower throughput (hundreds of ops/sec)
-- **Hybrid**: Best of both worlds
-
-### **Payload Overhead**
-**Payload Overhead** = **Extra data added by encryption**.
-
-- **Target**: <30% overhead
-- **Achieved**: ~25% in our POC
-- **Components**: JWE header, encrypted key, IV, auth tag
 
 ---
 

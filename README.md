@@ -11,7 +11,7 @@
 
 ## What this is
 
-A small, opinionated reference implementation showing how to encrypt JSON payloads **in both directions** between a browser and an API server — surviving TLS termination, proxy logs, CDN inspection, and infrastructure-level MITM. The wire format is [JWE compact serialization (RFC 7516)](https://www.rfc-editor.org/rfc/rfc7516) with a hybrid envelope of **RSA-OAEP-256** (key wrap) + **AES-256-GCM** (content encryption).
+A small, opinionated reference implementation showing how to encrypt JSON payloads **in both directions** between a browser and an API server, so that request and response bodies are unreadable to logs and inspectors that sit where TLS has already ended. The wire format is [JWE compact serialization (RFC 7516)](https://www.rfc-editor.org/rfc/rfc7516) with a hybrid envelope of **RSA-OAEP-256** (key wrap) + **AES-256-GCM** (content encryption). Read the threat model below before relying on it: it does not stop an active attacker.
 
 The project is sized as a **coding-standards exemplar** — small enough that an AI agent can model the entire codebase in context, large enough to demonstrate the real pattern.
 
@@ -29,11 +29,11 @@ sequenceDiagram
     S-->>B: backend public JWK (kid)
 
     Note over B: User submits form
-    B->>B: Encrypt JSON → JWE<br/>RSA-OAEP-256 + A256GCM<br/>AAD = { nonce, ts }
+    B->>B: Encrypt JSON → JWE<br/>RSA-OAEP-256 + A256GCM<br/>nonce + ts in the protected header
 
-    B->>S: POST /api/encrypted/loan<br/>body { jwe, aad }<br/>header X-Frontend-Public-Key
+    B->>S: POST /api/encrypted/loan<br/>body { jwe }<br/>header X-Frontend-Public-Key
     S->>S: Decrypt with backend private key
-    S->>S: Validate AAD timestamp (±60s)
+    S->>S: Check header timestamp (±60s)
     S->>S: Process request
     S->>S: Encrypt response → JWE<br/>to frontend public key
     S-->>B: { encrypted: true, jwe }
@@ -41,13 +41,20 @@ sequenceDiagram
     B->>B: Decrypt with frontend private key<br/>Render result
 ```
 
-No plaintext ever crosses the wire in either direction.
+## Threat model
 
-## Is vs. isn't
+**What it adds over TLS:** bodies stay encrypted after TLS termination. A party that only *reads* traffic there (access logs, APM traces, WAF or CDN body logging, a passive sidecar tap) sees compact JWE, not JSON.
 
-**Is:** application-layer encryption of request *and* response payloads between a specific frontend and backend. Protects against TLS-terminating proxies, CDN logs, WAF request inspection, sidecar taps, and MITM inside trusted network boundaries.
+**What it does not do:**
 
-**Isn't:** user authentication, session management, or persistent key storage. Wrap the encrypted endpoint with your preferred auth layer and source RSA key material from a KMS before shipping to production. See [SECURITY.md](SECURITY.md) for the full list of known limitations.
+- **An active attacker on the path or a hostile server wins.** The backend public key and the JavaScript itself arrive over the same TLS channel. Whoever can change responses can swap the JWKS key or the script and read everything.
+- **A compromised browser wins.** XSS or a malicious extension sees the form before encryption. The private key is not exportable, but injected code can still use it or replace it.
+- **Nobody is authenticated.** Anyone can encrypt a request to the public key. Responses are encrypted, not signed, so anyone who has the frontend public key can forge one.
+- **The response key is not tied to the request.** It travels in a plain header. Someone who captures a request can resend it within 60 seconds with their own key and read the reply, which repeats the submitted data.
+- **Replay is limited, not prevented.** The timestamp is authenticated, so a request expires after 60 seconds. The nonce is not stored.
+- **Headers, URLs, sizes and timing** are visible as usual.
+
+**Not included:** user authentication, sessions, persistent keys, rate limiting. See [SECURITY.md](SECURITY.md) for the limits and the fixes they need.
 
 ## Stack
 
@@ -55,7 +62,7 @@ No plaintext ever crosses the wire in either direction.
 |---|---|
 | Backend | Java 17, Quarkus 3, Nimbus JOSE+JWT, commons-codec, JUnit 5, REST-Assured |
 | Frontend | React 19, TypeScript, Create React App, [`jose`](https://github.com/panva/jose) library, axios, Playwright |
-| CI | GitHub Actions, CodeQL (Java + TS), Dependabot (Maven + npm + Actions) |
+| CI | GitHub Actions, CodeQL (Java + TS) |
 
 ## Quick start
 
@@ -73,12 +80,11 @@ Then open http://localhost:3000.
 
 ## Features
 
-- **Bidirectional JWE.** Requests encrypted to backend public key; responses encrypted to a per-session frontend public key carried in the `X-Frontend-Public-Key` header. Neither plaintext ever crosses the wire.
-- **Hybrid envelope encryption.** One RSA operation per direction regardless of payload size; AES-256-GCM handles content at hardware speed — ~200µs encryption latency.
-- **Replay protection.** AEAD-bound `{ nonce, ts }` AAD block with ±60s server-side validation. Tampering breaks decryption.
-- **JWKS-based key distribution.** Frontend fetches backend public key from `/.well-known/jwks.json` at boot. Backend `kid` rotates on restart; frontend refetches transparently.
-- **Ephemeral frontend keys.** Each tab generates its own RSA key pair; responses can only be decrypted by the exact session that sent the request.
-- **Typed end to end.** Java records ↔ TypeScript interfaces; no untyped JSON in the crypto path.
+- **Bidirectional JWE.** Requests are encrypted to the backend public key, responses to a per-tab frontend public key sent in the `X-Frontend-Public-Key` header.
+- **Hybrid envelope encryption.** A fresh AES key and IV per message, one RSA operation per direction. The server accepts only RSA-OAEP-256 with A256GCM.
+- **Freshness check.** `ts` and `nonce` sit in the JWE protected header, which the GCM tag authenticates. The server rejects requests older or newer than 60 seconds.
+- **JWKS-based key distribution.** The frontend fetches the backend public key from `/.well-known/jwks.json` at boot. A restart creates a new key, so reload the page afterwards.
+- **Ephemeral frontend keys.** Each tab generates its own RSA key pair with a non-exportable private key.
 
 ## Repo layout
 
@@ -94,7 +100,7 @@ e2e-payload-encryption-starter/
 ├── scripts/smoke-e2e.mjs    Headless bidirectional roundtrip test
 ├── CLAUDE.md                Agent orientation (root)
 ├── LICENSE                  MIT
-└── .github/                 CI workflows, Dependabot, templates
+└── .github/                 CI workflows, templates
 ```
 
 ## Documentation
@@ -106,7 +112,6 @@ e2e-payload-encryption-starter/
 - [Encryption Explained](docs/encryption-explained.md) — beginner-friendly walkthrough of hybrid encryption
 - [Glossary](docs/glossary.md) — jargon dictionary (RSA-OAEP, AES-GCM, JWE, JWKS, AAD, kid)
 - [ADRs](docs/adr/) — Architecture Decision Records
-- [PRD](docs/prd.md) — original product requirements document
 
 ## For AI agents
 

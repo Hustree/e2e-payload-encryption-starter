@@ -17,7 +17,7 @@ Use hybrid envelope encryption: **RSA-OAEP-256** to wrap a freshly generated **A
 
 ## Consequences
 
-- **Positive.** Exactly one RSA operation per direction regardless of payload size; AES-GCM handles the payload at hardware speed. Fintech-grade latency target (~200µs per direction) is achievable.
+- **Positive.** Exactly one RSA operation per direction regardless of payload size; AES-GCM handles the payload at hardware speed.
 - **Positive.** Each message gets a fresh AES key, so compromise of a single message's ciphertext doesn't help decrypt others.
 - **Positive.** GCM provides integrity: tampering breaks decryption, so we get authentication + encryption in one primitive (AEAD). AAD carries metadata that's integrity-protected but not encrypted.
 - **Negative.** More moving parts than a single primitive. Easier to implement incorrectly — we rely on a vetted library (`jose` on the client, `nimbus-jose-jwt` on the server) rather than rolling our own JWE.

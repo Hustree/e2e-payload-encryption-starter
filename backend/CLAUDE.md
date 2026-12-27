@@ -17,10 +17,9 @@ Quarkus 3 + Java 17 + Nimbus JOSE+JWT. Read this file before editing.
 com.example
 ├── crypto/
 │   ├── RSAKeyManager.java            generates the backend RSA key pair at startup
-│   ├── HybridEncryptionService.java  JWE encrypt/decrypt via Nimbus JOSE+JWT
-│   └── AESCryptoService.java         legacy AES-CBC path (kept for comparison; not used by JWE flow)
+│   └── HybridEncryptionService.java  JWE encrypt/decrypt via Nimbus JOSE+JWT
 ├── model/
-│   ├── EncryptedPayload.java         wire shape: { jwe, aad { nonce, ts } }
+│   ├── EncryptedPayload.java         wire shape: { jwe }
 │   └── LoanApplication.java          decrypted domain record
 └── resource/
     ├── JWKSResource.java             GET /.well-known/jwks.json
@@ -32,8 +31,8 @@ com.example
 - **Key wrap:** `RSA-OAEP-256` (RSA 2048-bit with SHA-256 OAEP padding)
 - **Content encryption:** `A256GCM` (AES-256 in GCM mode)
 - **JWE serialization:** compact form only — five base64url parts joined by `.`
-- **AAD:** `{ nonce, ts }` as JSON, validated server-side: `Math.abs(now - ts) <= 60_000`
-- **kid:** rotates on every backend restart; frontends must refetch JWKS if an unknown-kid error comes back
+- **Freshness:** `ts` and `nonce` are custom parameters in the protected header: `Math.abs(now - ts) <= 60_000`
+- **kid:** random on every backend start; open tabs must reload
 
 ## Where keys come from
 
@@ -52,14 +51,14 @@ For production, swap `RSAKeyManager` for a KMS-backed implementation (AWS KMS, G
 2. Add a resource to `resource/<Name>Resource.java`:
    - `@Path("/api/encrypted/<name>")` + `@Consumes(APPLICATION_JSON)` + `@Produces(APPLICATION_JSON)`
    - Inject `HybridEncryptionService`
-   - In the handler: parse `EncryptedPayload` → call `decryptJWEWithValidation(jwe, aad)` → process → call `encryptResponse(result, frontendJwk)` → return `{ encrypted: true, jwe }`
+   - In the handler: parse `EncryptedPayload` → call `parseFrontendKey(header)` → `decryptRequest(jwe)` → process → `encryptResponse(json, frontendKey)` → return `{ encrypted: true, jwe }`
 3. Add a unit test and integration test mirroring the existing `EncryptedLoanResource` pattern.
 4. Document in [`../docs/api.md`](../docs/api.md).
 
 ## Logging conventions
 
 - Declare: `private static final Logger LOG = Logger.getLogger(ClassName.class);`
-- **Never log decrypted payloads, private keys, or raw JWE strings at any level.** Log `kid`, `nonce`, byte counts, and outcomes.
+- **Never log decrypted payloads, private keys, or raw JWE strings at any level.** Log server-generated ids and outcomes.
 - Levels: `infof` for normal flow, `debugf` for dev debugging, `errorf` for unexpected failures (with sanitized context).
 - User-controlled strings (customer names, purposes) must not be logged in production — PII risk.
 
@@ -73,8 +72,8 @@ For production, swap `RSAKeyManager` for a KMS-backed implementation (AWS KMS, G
 ## JOSE gotchas
 
 - Nimbus `JWEObject.parse()` only validates the envelope structure. You must explicitly call `.decrypt(decrypter)` — a parsed JWE is not an authenticated one.
-- The AAD (`setAdditionalAuthenticatedData`) is not part of the compact JWE string — it's supplied at decrypt time and must match exactly what the encrypter supplied, byte-for-byte. We pass it as `Base64URL`-encoded JSON `{nonce, ts}`.
-- When importing a frontend JWK from a header, validate that `kty=RSA`, `use=enc`, `alg=RSA-OAEP-256` before trusting it. An attacker could send a `use=sig` key and attempt confusion attacks.
+- Compact JWE has no separate AAD field. Anything that must be tamper-proof goes in the protected header.
+- `parseFrontendKey` requires a public RSA key of at least 2048 bits with `use=enc` and `alg=RSA-OAEP-256`.
 - Don't catch `Exception` and return a detailed error message — that's an oracle. Catch, log the detail server-side, return a generic `400 Bad Request`.
 
 ## Files you should not edit without a good reason

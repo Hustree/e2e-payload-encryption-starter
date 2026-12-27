@@ -18,11 +18,7 @@ All backend knobs live in [`backend/src/main/resources/application.properties`](
 
 ### Encryption
 
-| Property | Default | Effect |
-|---|---|---|
-| `encryption.key` | `my-super-secret-aes-256-key-32ch` | **POC-only** symmetric key used by the legacy AES-CBC path. Replace before any non-demo use. See [SECURITY.md](../SECURITY.md). |
-
-RSA key material for the JWE path is generated in-process at startup by `RSAKeyManager` and is not configurable via properties. The `kid` rotates on every restart.
+RSA key material for the JWE path is generated in-process at startup by `RSAKeyManager` and is not configurable via properties. A new key and `kid` are created on every restart.
 
 ### Logging
 
@@ -44,7 +40,6 @@ Frontend uses Create React App's `REACT_APP_*` convention. Copy `.env.example` â
 | Env var | Default | Effect |
 |---|---|---|
 | `REACT_APP_API_URL` | `http://localhost:8080` | Base URL for backend API calls (including JWKS fetch) |
-| `REACT_APP_ENCRYPTION_KEY` | `my-super-secret-aes-256-key-32ch` | **POC-only** symmetric key for the legacy AES-CBC demo path. Must match backend `encryption.key`. Not used by the JWE flow. |
 
 ## Environment-specific notes
 
@@ -52,13 +47,12 @@ Frontend uses Create React App's `REACT_APP_*` convention. Copy `.env.example` â
 |---|---|
 | Local dev | Defaults as-is. Dev mode hot-reloads Java on `./mvnw quarkus:dev`. |
 | CI | Frontend `npm ci` + `npm run build`; backend `./mvnw verify`. See [`.github/workflows/`](../.github/workflows/). |
-| Production | Remove hardcoded `encryption.key`. Source RSA key pair from a KMS. Narrow CORS origins. Set `quarkus.log.category."com.example".level=INFO`. |
+| Production | Source RSA key pair from a KMS. Narrow CORS origins. Set `quarkus.log.category."com.example".level=INFO`. |
 
 ## Not exposed to the frontend
 
 These values never leave the backend:
 
 - The RSA private key
-- `encryption.key`
 - CORS configuration
 - Log levels and audit sinks

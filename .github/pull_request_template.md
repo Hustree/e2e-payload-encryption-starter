@@ -17,6 +17,6 @@
 ## Security checklist (for crypto / endpoint changes)
 
 - [ ] No decrypted payload, private key, or raw JWE logged
-- [ ] AAD timestamp validation intact
+- [ ] Protected-header timestamp check intact
 - [ ] CORS allowlist unchanged (or justified in description)
 - [ ] No secret committed to the repo

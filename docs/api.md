@@ -17,7 +17,7 @@ Returns the backend's public key set. The frontend calls this at boot and caches
       "kty": "RSA",
       "use": "enc",
       "alg": "RSA-OAEP-256",
-      "kid": "2de32220-95a6-476f-8a35-749ba008185f",
+      "kid": "<random per backend start>",
       "n": "sQEbnjhhOCC3U0cRrBznGhknFOD...",
       "e": "AQAB"
     }
@@ -25,7 +25,7 @@ Returns the backend's public key set. The frontend calls this at boot and caches
 }
 ```
 
-The `kid` (key ID) rotates on every backend restart. Frontends must refetch JWKS if decryption fails with an unknown-kid error.
+A backend restart creates a new key and `kid`. The response is sent with `Cache-Control: no-store`; reload the page after a restart.
 
 ## `GET /api/encrypted/health`
 
@@ -34,7 +34,7 @@ Unencrypted health probe.
 **Response — 200**
 
 ```json
-{ "status": "UP", "service": "encrypted-loan" }
+{ "status": "UP", "service": "Encrypted Loan Processing" }
 ```
 
 ## `POST /api/encrypted/loan`
@@ -45,20 +45,18 @@ Submit an encrypted loan application. Request is a JWE of a [`LoanApplication`](
 
 | Header | Required | Purpose |
 |---|---|---|
-| `Content-Type: application/json` | yes | — |
-| `X-Frontend-Public-Key` | yes | Frontend's public JWK — backend uses this to encrypt the response back to the caller |
+| `Content-Type: application/json` | yes | |
+| `X-Frontend-Public-Key` | yes | Public RSA JWK, at least 2048 bits, `use=enc`, `alg=RSA-OAEP-256`. The response is encrypted to it |
 
 **Request body**
 
 ```json
 {
-  "jwe": "<compact-JWE string>",
-  "aad": {
-    "nonce": "b4f6c1e2-...",
-    "ts": 1761312450123
-  }
+  "jwe": "<compact-JWE string>"
 }
 ```
+
+The protected header must be `alg: RSA-OAEP-256`, `enc: A256GCM`, no `zip`, plus `ts` (epoch milliseconds, within ±60s) and `nonce` (string).
 
 The JWE's plaintext, once decrypted by the backend, is:
 
@@ -73,7 +71,7 @@ The JWE's plaintext, once decrypted by the backend, is:
 }
 ```
 
-**Response — 200 (encrypted)**
+**Response — 201 (encrypted)**
 
 ```json
 {
@@ -87,30 +85,31 @@ Once decrypted by the frontend with its private key, the plaintext is:
 ```json
 {
   "status": "SUCCESS",
-  "applicationId": "APP-9f1c...",
-  "message": "Application received",
+  "applicationId": "LOAN-9F1C2A7B",
+  "message": "JWE encrypted loan application received and processed",
   "processedData": {
+    "applicationId": "LOAN-9F1C2A7B",
     "customerId": "CUST-12345",
-    "amount": 25000
+    "amount": 25000,
+    "status": "RECEIVED"
   },
-  "timestamp": 1761312450567
+  "encryptionMethod": "JWE (AES-256-GCM + RSA-OAEP-256)",
+  "responseEncrypted": true
 }
 ```
 
 **Error responses**
 
-| Status | Condition |
-|---|---|
-| `400` | Malformed JWE, missing `X-Frontend-Public-Key`, or invalid frontend JWK |
-| `400` | AAD timestamp outside ±60s window (replay protection) |
-| `400` | JWE decryption failed (wrong kid, corrupted payload, key mismatch after restart) |
-| `500` | Unhandled server error — generic message; details in server logs only |
-
-Error bodies never include cryptographic detail, key material, or stack traces.
+| Status | Condition | Body |
+|---|---|---|
+| `400` | Missing or unsupported `X-Frontend-Public-Key` | plain JSON, nothing is processed |
+| `400` | Bad JWE header, failed decryption, stale or missing `ts`, bad payload | encrypted, generic message |
+| `400` | Loan validation failed | encrypted, validation message |
+| `500` | Response could not be encrypted | plain JSON, generic message |
 
 ## JWE headers (protected)
 
-Every JWE produced by either side carries:
+Every JWE produced by either side carries at least the following. Requests also carry `ts` and `nonce`.
 
 ```json
 {

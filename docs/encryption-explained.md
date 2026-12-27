@@ -207,26 +207,19 @@ public class HybridEncryptionService {
 
 ## 🛡️ Security Features Explained
 
-### **AAD (Additional Authenticated Data)**
-- **What it is**: Extra data that's authenticated but not encrypted
-- **Real-world analogy**: Like the "To/From" address on a sealed envelope
-- **Our implementation**:
-```javascript
-const aad = {
-  nonce: "random-id-12345",  // Unique ID for this request
-  ts: 1234567890             // Timestamp (when sent)
-}
-```
+### **Protected header**
+- **What it is**: The first part of a JWE. It is readable, and the auth tag covers it
+- **Real-world analogy**: Like the "To/From" address on a sealed envelope that shows if it was altered
+- **Our implementation**: it carries `ts` (when the request was made) and `nonce` (a random id)
 
 ### **Nonce** (Number Used Once)
-- **Purpose**: Prevents replay attacks
-- **Real-world analogy**: Like a movie ticket - can only be used once
-- **Example**: If a hacker captures and resends your encrypted loan, the nonce prevents it from being processed twice
+- **Purpose**: Identifies one request
+- **Limit here**: the server does not store nonces yet, so it cannot reject a repeat by nonce alone
 
 ### **Timestamp Validation**
 - **Purpose**: Reject old requests
 - **Our rule**: Request must be less than 60 seconds old
-- **Why**: Prevents hackers from saving and using encrypted data later
+- **Why**: Limits how long a captured request can be sent again
 
 ---
 
@@ -254,7 +247,7 @@ quarkus.http.cors.origins=http://localhost:3000  # Allow frontend
 3. **Frontend encrypts data** → Using hybrid encryption
 4. **Sends to backend** → Over HTTPS
 5. **Backend decrypts** → Using private key
-6. **Processes application** → Saves to database
+6. **Processes application** → Checks the fields (this demo stores nothing)
 7. **Returns confirmation** → "Application received!"
 
 ### **Technical Flow**

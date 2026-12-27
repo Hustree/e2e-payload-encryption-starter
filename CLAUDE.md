@@ -54,10 +54,10 @@ cd frontend && npx playwright test
    - Add a request model to `backend/src/main/java/com/example/model/`
    - Add a resource class to `backend/src/main/java/com/example/resource/`
    - Inject `HybridEncryptionService`; decrypt request, process, encrypt response using the frontend JWK from the `X-Frontend-Public-Key` header
-   - Validate AAD timestamp (`±60s`) before processing
+   - Decrypt with `HybridEncryptionService.decryptRequest(...)`, which also checks `ts` and `nonce`
    - Never log the decrypted payload
 2. Frontend:
-   - Add an API call in `frontend/src/services/` — use `hybridEncryptionService.encryptRequest(...)` and `decryptResponse(...)`
+   - Add an API call in `frontend/src/services/` — use `HybridEncryptionService.encryptData(...)` and `decryptResponse(...)`
    - Never call `fetch` with a plaintext body for this kind of endpoint
 3. Docs:
    - Update [`docs/api.md`](docs/api.md) with the endpoint's plaintext request/response shapes
@@ -65,10 +65,9 @@ cd frontend && npx playwright test
 
 ## What not to do
 
-- **Don't remove AAD timestamp validation.** It's the only replay defense in the POC.
+- **Don't remove the protected-header `ts` check.** It's the only replay defense in the POC.
 - **Don't send plaintext request bodies** to endpoints under `/api/encrypted/`. That's what the prefix signals.
-- **Don't log decrypted payloads.** Log the `kid`, the `nonce`, the request size — never the plaintext content.
+- **Don't log decrypted payloads.** Log server-generated ids and outcomes, never payload content.
 - **Don't set `quarkus.http.cors.origins=*`.** CORS is the last wall between the frontend and arbitrary origins.
-- **Don't persist the symmetric `encryption.key`** from `application.properties` to any real secret. It's a POC placeholder for the legacy AES-CBC path and is not used by the JWE flow.
 - **Don't duplicate the JWE wire format.** If you add a new serialization, you've just forked a well-specified standard. Stick to RFC 7516 compact form.
 

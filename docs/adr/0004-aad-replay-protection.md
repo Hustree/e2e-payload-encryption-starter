@@ -1,4 +1,4 @@
-# ADR 0004: AAD-Based Timestamp + Nonce Replay Protection
+# ADR 0004: Timestamp + Nonce in the Protected Header
 
 **Status:** Accepted
 **Date:** 2026-04-23
@@ -16,14 +16,16 @@ Options:
 
 ## Decision
 
-Ship option (3) — **timestamp window of ±60 seconds** — validated server-side. The timestamp and a random nonce live in a JWE AAD block, so tampering breaks decryption (AEAD authentication).
+Ship option (3): a **timestamp window of ±60 seconds**, validated server-side. The timestamp and a random nonce are custom parameters in the JWE protected header. Compact serialization has no separate AAD field; the protected header is itself the authenticated data.
+
+An earlier version sent them beside the JWE in the JSON body, where nothing authenticated them. That gave no replay protection.
 
 Leave option (4) — nonce uniqueness store — documented as a production hardening step in `SECURITY.md`, not implemented in the POC.
 
 ## Consequences
 
 - **Positive.** Stateless backend; any instance can process any message. No cross-instance coordination needed.
-- **Positive.** AAD cryptographically binds `{ nonce, ts }` to the ciphertext. An attacker can't replay with a new timestamp — the auth tag verification would fail.
+- **Positive.** The GCM tag covers the header, so a captured request cannot be given a new timestamp.
 - **Positive.** 60 seconds is short enough to defeat convenience replays, long enough to tolerate clock drift and slow networks.
 - **Negative.** A sufficiently fast replay within 60 seconds succeeds. For this POC — loan applications are idempotent by business ID — that's acceptable. For payment authorization or similar, add the nonce store (option 4).
 - **Negative.** Clock skew between client and server matters. NTP-synced systems stay well within 60s; misconfigured VMs can fail.
@@ -33,4 +35,4 @@ Leave option (4) — nonce uniqueness store — documented as a production harde
 1. **No replay protection.** Rejected — cheap to add, catches the most common attack.
 2. **Hard nonce store with no time window.** Rejected — unbounded memory growth; requires distributed coordination.
 3. **Per-session counters.** Rejected — requires explicit session state on the backend, which we deliberately avoid (see ADR 0002).
-4. **HMAC over the request plus a signed timestamp.** Rejected — reinvents AAD; JWE's GCM auth tag already covers this.
+4. **HMAC over the request plus a signed timestamp.** Rejected: the protected header already does this.

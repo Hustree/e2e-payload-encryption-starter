@@ -23,11 +23,10 @@ frontend/
 │   ├── components/
 │   │   └── LoanApplicationForm.tsx form + submit + render decrypted result
 │   └── services/
-│       ├── hybridEncryptionService.ts   JWE encrypt/decrypt via `jose` library
-│       └── encryptionService.ts         legacy AES-CBC path (kept for comparison)
+│       └── hybridEncryptionService.ts   JWE encrypt/decrypt via `jose` library
 ├── tests/
 │   └── encryption-e2e.spec.ts      Playwright bidirectional flow test
-└── .env.example                    REACT_APP_API_URL, REACT_APP_ENCRYPTION_KEY (placeholders)
+└── .env.example                    REACT_APP_API_URL
 ```
 
 ## Crypto conventions
@@ -35,7 +34,7 @@ frontend/
 - **Library:** `jose` (v5+). Never hand-roll AES, RSA, or JWE — always go through `jose`.
 - **Key wrap:** `RSA-OAEP-256`
 - **Content encryption:** `A256GCM`
-- **Frontend key pair:** generated fresh per tab via `generateKeyPair('RSA-OAEP-256', { extractable: true })`. Cached in the `HybridEncryptionService` singleton for the tab's lifetime.
+- **Frontend key pair:** generated fresh per tab with Web Crypto, private key not extractable. Cached in the `HybridEncryptionService` singleton for the tab's lifetime.
 - **Never send plaintext** to endpoints under `/api/encrypted/`. The prefix signals the contract.
 - **Never hardcode a backend public key** in the JS bundle. Fetch from `/.well-known/jwks.json` at boot.
 
@@ -44,9 +43,9 @@ frontend/
 `hybridEncryptionService.ts` exposes:
 
 - `initializeKeys()` — generates the frontend RSA key pair and fetches the backend JWKS. Call once at app boot.
-- `encryptRequest(data)` — returns `{ jwe, aad }` to send as the POST body.
+- `encryptData(data)` returns `{ jwe }` to send as the POST body.
 - `decryptResponse(encryptedResponse)` — takes the backend's `{ encrypted: true, jwe }` and returns the plaintext object.
-- `getFrontendPublicJWK()` — returns the JWK to send in the `X-Frontend-Public-Key` header.
+- `getFrontendPublicKeyJWK()` — returns the JWK to send in the `X-Frontend-Public-Key` header.
 
 Wrap all encrypted API calls through this service. Don't import `jose` directly from components.
 
@@ -54,9 +53,9 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 
 1. In `services/<name>Service.ts`:
    - Import the encryption service
-   - Call `encryptRequest(requestData)` to get `{ jwe, aad }`
-   - POST with `X-Frontend-Public-Key: JSON.stringify(getFrontendPublicJWK())` and body `{ jwe, aad }`
-   - On 2xx, call `decryptResponse(responseBody)` — the plaintext shape is your return type
+   - Call `encryptData(requestData)` to get `{ jwe }`
+   - POST with `X-Frontend-Public-Key: JSON.stringify(await getFrontendPublicKeyJWK())` and body `{ jwe }`
+   - On 2xx, call `decryptResponse(responseBody.jwe)` — the plaintext shape is your return type
 2. In the component, await the service function and render the plaintext result.
 3. Never render or log the raw JWE in production — it doesn't leak plaintext, but it does leak traffic patterns.
 
@@ -75,11 +74,11 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 ## Gotchas
 
 - **Page refresh loses the frontend private key.** A response in flight when the user refreshes becomes undecryptable. This is acceptable — responses arrive synchronously with requests.
-- **Backend restart rotates the backend `kid`.** The frontend caches the backend public key by kid; if decryption fails with "unknown kid", the frontend must refetch `/.well-known/jwks.json`. `HybridEncryptionService` should handle this transparently on next submit.
-- **`extractable: true`** is required when generating the frontend key pair — we need to export the public key to JWK for the header. The private key stays in memory and is never extracted, so the security impact is negligible.
+- **A backend restart creates a new key.** The frontend reads the key at boot only, so reload the page.
+- **`extractable: false`** keeps the private key from being exported. Web Crypto still lets the public key be exported for the header.
 
 ## Files you should not edit without a good reason
 
 - `package.json` scripts — `react-scripts` builds assume the default layout.
 - `tsconfig.json` — CRA controls most of the options; overriding can break the build.
-- `services/hybridEncryptionService.ts` — core encryption module. Any change here requires a test covering happy path + kid-rotation recovery + response-decryption.
+- `services/hybridEncryptionService.ts` — core encryption module. Any change here requires a test covering happy path + response decryption.
