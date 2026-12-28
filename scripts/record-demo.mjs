@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const APP_URL = process.env.APP_URL || 'http://localhost:3000';
 const ROOT = join(__dirname, '..');
 const RECORD_DIR = join(ROOT, '.recording');
 const OUTPUT_GIF = join(ROOT, 'docs', 'assets', 'demo.gif');
@@ -29,8 +30,8 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 
-console.log('[record] opening http://localhost:3000 ...');
-await page.goto('http://localhost:3000', { waitUntil: 'networkidle' });
+console.log(`[record] opening ${APP_URL} ...`);
+await page.goto(APP_URL, { waitUntil: 'networkidle' });
 
 // Wait for keys to initialize
 console.log('[record] waiting for encryption keys...');

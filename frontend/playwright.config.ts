@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// react-scripts reads PORT too, so one variable moves both.
+const port = Number(process.env.PORT) || 3000;
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -8,7 +11,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: [['html'], ['list']],
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://localhost:${port}`,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -24,7 +27,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm start',
-      port: 3000,
+      port,
       reuseExistingServer: !process.env.CI,
     },
   ],
