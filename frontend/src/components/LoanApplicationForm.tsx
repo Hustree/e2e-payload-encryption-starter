@@ -226,8 +226,8 @@ const LoanApplicationForm: React.FC = () => {
         </div>
       </form>
       
-      {error && <div className="error-message">{error}</div>}
-      {success && <div className="success-message">{success}</div>}
+      {error && <div className="error-message" role="alert">{error}</div>}
+      {success && <div className="success-message" role="status">{success}</div>}
       
       <div className="debug-section">
         <h2>Debug Information</h2>

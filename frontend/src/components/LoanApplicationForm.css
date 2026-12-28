@@ -57,21 +57,21 @@ button {
 }
 
 .btn-primary {
-  background-color: #4CAF50;
+  background-color: #2e7d32;
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #45a049;
+  background-color: #1b5e20;
 }
 
 .btn-secondary {
-  background-color: #2196F3;
+  background-color: #1565c0;
   color: white;
 }
 
 .btn-secondary:hover {
-  background-color: #0976d2;
+  background-color: #0d47a1;
 }
 
 button:disabled {
