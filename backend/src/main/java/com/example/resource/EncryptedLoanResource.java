@@ -116,7 +116,9 @@ public class EncryptedLoanResource {
             throw new BadRequestException("Customer ID is required");
         }
         
-        if (application.getAmount() == null || application.getAmount() <= 0) {
+        // Jackson reads the string "NaN" as a number, and NaN passes every comparison below.
+        if (application.getAmount() == null || !Double.isFinite(application.getAmount())
+                || application.getAmount() <= 0) {
             throw new BadRequestException("Loan amount must be greater than 0");
         }
         

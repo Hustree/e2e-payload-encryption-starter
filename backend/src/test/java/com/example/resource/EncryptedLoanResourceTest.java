@@ -142,6 +142,13 @@ class EncryptedLoanResourceTest {
     }
 
     @Test
+    void nonNumericAmount_isRejected() throws Exception {
+        Response response = submit(validJwe("{\"customerId\":\"CUST-1\",\"amount\":\"NaN\"}"));
+        assertEquals(400, response.statusCode());
+        assertEquals("Loan amount must be greater than 0", decrypt(response).get("message"));
+    }
+
+    @Test
     void decryptionOracleEndpoint_doesNotExist() {
         int status = given().contentType("application/json").body("{\"encryptedData\":\"AAAA\"}")
                 .post("/api/encrypted/test-decrypt").statusCode();
