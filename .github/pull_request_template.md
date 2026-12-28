@@ -17,6 +17,6 @@
 ## Security checklist (for crypto / endpoint changes)
 
 - [ ] No decrypted payload, private key, or raw JWE logged
-- [ ] Protected-header timestamp check intact
+- [ ] Protected-header `rkt`, `ts` and `nonce` checks intact
 - [ ] CORS allowlist unchanged (or justified in description)
 - [ ] No secret committed to the repo

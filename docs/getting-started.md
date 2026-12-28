@@ -3,14 +3,14 @@
 ## Prerequisites
 
 - **Java 17+** — `java --version`
-- **Node 18+** — `node --version`
+- **Node 22+**: `node --version`
 - **Maven** — bundled as `./mvnw` in `backend/`
 - **npm** — bundled with Node
 
 ## Clone and run
 
 ```bash
-git clone <your-fork-url>
+git clone https://github.com/Hustree/e2e-payload-encryption-starter.git
 cd e2e-payload-encryption-starter
 ./scripts/dev.sh
 ```
@@ -24,8 +24,8 @@ The dev script launches the backend on `:8080` and frontend on `:3000` concurren
 ```bash
 cd backend
 ./mvnw quarkus:dev    # hot-reload dev mode, port 8080
-./mvnw test           # unit tests
-./mvnw verify         # unit + integration tests
+./mvnw test           # tests
+./mvnw verify         # tests and package
 ```
 
 Verify the JWKS endpoint:

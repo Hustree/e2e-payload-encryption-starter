@@ -27,7 +27,8 @@ Expect an acknowledgement within 72 hours and a proposed remediation path within
 This repo ships with:
 
 - **Hybrid JWE encryption** of request and response bodies (RSA-OAEP-256 + A256GCM, both pinned on the server).
-- **Authenticated freshness**: `ts` and `nonce` in the protected header, ±60s window.
+- **Replay checks**: `ts` and `nonce` in the protected header, ±60s window, each nonce accepted once per process.
+- **Response key bound to the request**: `rkt` in the protected header must match the `X-Frontend-Public-Key` header.
 - **Ephemeral per-tab frontend keys** with a non-exportable private key.
 - **Strict CORS allowlist** — `*` is never the default; production deployments must narrow to their specific frontend origin.
 - **CodeQL** scans on PRs and weekly cron (Java + TypeScript).
@@ -38,11 +39,11 @@ This repo ships with:
 These are documented here rather than silently shipped:
 
 - **No user authentication.** There is no login, session, or bearer token on `POST /api/encrypted/loan`. Wrap the endpoint with your preferred auth layer (JWT, OIDC, mTLS) in production.
-- **No nonce uniqueness store.** A replay within the ±60s window succeeds. Fix: store each nonce for longer than the window (shared store if there is more than one instance) and reject repeats.
-- **Response key not bound to the request.** A captured request can be resent with a different `X-Frontend-Public-Key` and the attacker can read the reply. Fix: carry the response key, or its RFC 7638 thumbprint, inside the request's protected header, and add the nonce store.
+- **Replay memory is per process.** Up to 100,000 nonces are held in memory; when full, new requests are refused. Several instances sharing a key pair need a shared store with the same rule (record the nonce until `ts` + 60s).
 - **Backend key is trusted on first fetch.** An active attacker can replace the JWKS or the script. Fix for the key: pin it or ship a signed JWKS with the app. A browser app cannot defend itself against a party that controls the code it is served.
 - **Responses are not signed.** Fix: sign then encrypt (JWS inside JWE) with a pinned server key.
 - **RSA keys live in process memory.** A restart creates a new key pair and `kid`, so open tabs must reload. In production, source the key pair from a KMS.
+- **No forward secrecy.** The backend private key decrypts every request made to that process.
 - **No rate limiting.** A determined attacker can still exhaust the service with malformed JWEs. Put this behind a rate-limiting reverse proxy.
 - **No audit log.** Successful/failed decryption attempts are not persisted. Emit structured logs and forward to SIEM before production use.
 - **No post-quantum resistance.** RSA-OAEP is vulnerable to a future cryptographically-relevant quantum computer. AES-256 is PQ-safe at symmetric strength. When ML-KEM (Kyber) matures, migrate the key-wrap step.

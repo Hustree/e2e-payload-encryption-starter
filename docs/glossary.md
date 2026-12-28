@@ -101,7 +101,7 @@ A design pattern for hybrid encryption:
 - **What it is**: A standard endpoint (`/.well-known/jwks.json`) that publishes public keys
 - **Purpose**: Frontends fetch this to know which key to use when encrypting
 - **Format**: JSON containing public key information
-- **Caching**: Usually cached for 24 hours
+- **Caching**: Sent with `no-store` here, because the key changes on every restart
 - **In our POC**: Backend serves RSA public key via JWKS endpoint
 
 ### **Key ID (kid)**
@@ -144,7 +144,7 @@ A design pattern for hybrid encryption:
 **Replay Protection** = **Prevents replay attacks**.
 
 - **What it is**: Prevents an attacker from taking an old valid message and resending it
-- **How achieved**: Timestamps inside the protected header (nonces are not stored yet)
+- **How achieved**: Timestamp and nonce inside the protected header; each nonce is accepted once per process
 - **In our POC**: 60-second timestamp validation
 - **Example**: If request is older than 60 seconds, it's rejected
 
@@ -198,7 +198,7 @@ A design pattern for hybrid encryption:
 **Nimbus JOSE JWT** = **Java library for JOSE/JWT**.
 
 - **What it is**: Production-grade JOSE/JWT library for Java
-- **Version**: 9.41.2 in our POC
+- **Version**: 10.0.2 in our POC
 - **Features**: JWE creation/parsing, RSA operations, JWKS support
 - **Why chosen**: Industry standard, well-tested, secure
 
@@ -206,7 +206,7 @@ A design pattern for hybrid encryption:
 **JOSE Library** = **JavaScript library for JOSE**.
 
 - **What it is**: Modern IETF JWE/JWS library for JavaScript
-- **Version**: 5.9.6 in our POC
+- **Version**: 5.x in our POC
 - **Features**: CompactEncrypt, importJWK, WebCrypto API integration
 - **Why chosen**: TypeScript native, modern, standards-compliant
 
@@ -227,7 +227,7 @@ A design pattern for hybrid encryption:
 
 - **Standard path**: `/.well-known/jwks.json`
 - **Purpose**: Discoverable public key distribution
-- **Caching**: Usually cached for 24 hours
+- **Caching**: Not cached here (`no-store`)
 - **In our POC**: `http://localhost:8080/.well-known/jwks.json`
 
 ### **REST API**
@@ -280,7 +280,7 @@ A design pattern for hybrid encryption:
 **PCI DSS** = **Payment Card Industry Data Security Standard**.
 
 - **What it is**: Security standards for handling credit card data
-- **Relevance**: Our encryption system helps meet PCI requirements
+- **Relevance**: This project makes no PCI DSS claim
 - **Key management**: Proper key handling is PCI requirement
 
 ### **RFC 7516**
@@ -336,9 +336,7 @@ A design pattern for hybrid encryption:
 
 ## **Summary**
 
-This POC uses **industry-standard encryption** with **modern web technologies** to create a **secure, performant system** for **financial data transmission**. The jargon represents **best practices** in **cybersecurity**, **web development**, and **fintech applications**.
-
-**Key takeaway**: Each term represents a specific security or performance requirement that, when combined, creates a robust encryption system suitable for production financial applications.
+This project is a starter that shows the pattern. It is not a complete security system: read the threat model in the [README](../README.md#threat-model) first.
 
 ---
 

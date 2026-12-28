@@ -155,7 +155,7 @@ class HybridEncryptionService {
 public class HybridEncryptionService {
   
   // Decrypt the loan application
-  public String decryptJWE(String jwePackage) {
+  public String decryptRequest(String jwePackage) {
     // Step 1: Unpack the JWE package
     JWEObject jwe = JWEObject.parse(jwePackage);
     
@@ -214,12 +214,12 @@ public class HybridEncryptionService {
 
 ### **Nonce** (Number Used Once)
 - **Purpose**: Identifies one request
-- **Limit here**: the server does not store nonces yet, so it cannot reject a repeat by nonce alone
+- **Our rule**: the server accepts each nonce once. It remembers them in one process only
 
 ### **Timestamp Validation**
 - **Purpose**: Reject old requests
 - **Our rule**: Request must be less than 60 seconds old
-- **Why**: Limits how long a captured request can be sent again
+- **Why**: A captured request is useless after this, and the server only has to remember nonces this long
 
 ---
 
@@ -272,7 +272,7 @@ quarkus.http.cors.origins=http://localhost:3000  # Allow frontend
    ↓
 10. Decrypt loan data with AES key
    ↓
-11. Validate timestamp (< 60 seconds old)
+11. Check response key, timestamp (within 60 seconds) and unused nonce
    ↓
 12. Process loan application
    ↓

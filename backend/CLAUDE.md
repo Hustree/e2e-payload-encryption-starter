@@ -6,8 +6,8 @@ Quarkus 3 + Java 17 + Nimbus JOSE+JWT. Read this file before editing.
 
 ```bash
 ./mvnw quarkus:dev           # hot reload on :8080
-./mvnw test                  # unit tests
-./mvnw verify                # unit + integration tests
+./mvnw test                  # tests
+./mvnw verify                # tests and package
 ./mvnw package -DskipTests   # build jar
 ```
 
@@ -17,7 +17,8 @@ Quarkus 3 + Java 17 + Nimbus JOSE+JWT. Read this file before editing.
 com.example
 ├── crypto/
 │   ├── RSAKeyManager.java            generates the backend RSA key pair at startup
-│   └── HybridEncryptionService.java  JWE encrypt/decrypt via Nimbus JOSE+JWT
+│   ├── HybridEncryptionService.java  JWE encrypt/decrypt via Nimbus JOSE+JWT
+│   └── ReplayCache.java              bounded nonce memory, one process
 ├── model/
 │   ├── EncryptedPayload.java         wire shape: { jwe }
 │   └── LoanApplication.java          decrypted domain record
@@ -31,7 +32,7 @@ com.example
 - **Key wrap:** `RSA-OAEP-256` (RSA 2048-bit with SHA-256 OAEP padding)
 - **Content encryption:** `A256GCM` (AES-256 in GCM mode)
 - **JWE serialization:** compact form only — five base64url parts joined by `.`
-- **Freshness:** `ts` and `nonce` are custom parameters in the protected header: `Math.abs(now - ts) <= 60_000`
+- **Replay:** `rkt`, `ts` and `nonce` are custom parameters in the protected header. `ts` within 60s, `nonce` once, `rkt` equal to the response key thumbprint
 - **kid:** random on every backend start; open tabs must reload
 
 ## Where keys come from
@@ -47,12 +48,12 @@ For production, swap `RSAKeyManager` for a KMS-backed implementation (AWS KMS, G
 
 ## Adding a new encrypted endpoint (worked pattern)
 
-1. Add a domain record to `model/<Name>.java` — plain Java record for the decrypted shape.
+1. Add a domain record to `model/<Name>.java`: a plain class for the decrypted shape.
 2. Add a resource to `resource/<Name>Resource.java`:
    - `@Path("/api/encrypted/<name>")` + `@Consumes(APPLICATION_JSON)` + `@Produces(APPLICATION_JSON)`
    - Inject `HybridEncryptionService`
-   - In the handler: parse `EncryptedPayload` → call `parseFrontendKey(header)` → `decryptRequest(jwe)` → process → `encryptResponse(json, frontendKey)` → return `{ encrypted: true, jwe }`
-3. Add a unit test and integration test mirroring the existing `EncryptedLoanResource` pattern.
+   - In the handler: parse `EncryptedPayload` → call `parseFrontendKey(header)` → `decryptRequest(jwe, frontendKey)` → process → `encryptResponse(json, frontendKey)` → return `{ encrypted: true, jwe }`
+3. Add tests like `EncryptedLoanResourceTest`.
 4. Document in [`../docs/api.md`](../docs/api.md).
 
 ## Logging conventions
@@ -64,16 +65,15 @@ For production, swap `RSAKeyManager` for a KMS-backed implementation (AWS KMS, G
 
 ## Test conventions
 
-- Naming: `method_scenario_expectedResult` (e.g. `decryptJWE_expiredTimestamp_throwsAEADValidation`).
-- JUnit 5 + Mockito for unit tests.
-- REST-Assured for integration: `@QuarkusTest` class + real JWE fixtures produced in `@BeforeAll`.
-- Test the failure paths — malformed JWE, wrong `kid`, timestamp outside window, missing header.
+- Naming: `scenario_expectedResult` (e.g. `replayedRequest_isRejected`).
+- `@QuarkusTest` with REST-Assured and real JWE fixtures for endpoints; plain JUnit 5 for classes such as `ReplayCache`.
+- Test the failure paths: stale, repeated, re-keyed, wrong algorithm, missing header.
 
 ## JOSE gotchas
 
 - Nimbus `JWEObject.parse()` only validates the envelope structure. You must explicitly call `.decrypt(decrypter)` — a parsed JWE is not an authenticated one.
 - Compact JWE has no separate AAD field. Anything that must be tamper-proof goes in the protected header.
-- `parseFrontendKey` requires a public RSA key of at least 2048 bits with `use=enc` and `alg=RSA-OAEP-256`.
+- `parseFrontendKey` requires a public RSA key of of 2048 to 4096 bits with `use=enc` and `alg=RSA-OAEP-256`.
 - Don't catch `Exception` and return a detailed error message — that's an oracle. Catch, log the detail server-side, return a generic `400 Bad Request`.
 
 ## Files you should not edit without a good reason

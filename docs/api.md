@@ -46,7 +46,7 @@ Submit an encrypted loan application. Request is a JWE of a [`LoanApplication`](
 | Header | Required | Purpose |
 |---|---|---|
 | `Content-Type: application/json` | yes | |
-| `X-Frontend-Public-Key` | yes | Public RSA JWK, at least 2048 bits, `use=enc`, `alg=RSA-OAEP-256`. The response is encrypted to it |
+| `X-Frontend-Public-Key` | yes | Public RSA JWK, 2048 to 4096 bits, `use=enc`, `alg=RSA-OAEP-256`. The response is encrypted to it |
 
 **Request body**
 
@@ -56,7 +56,13 @@ Submit an encrypted loan application. Request is a JWE of a [`LoanApplication`](
 }
 ```
 
-The protected header must be `alg: RSA-OAEP-256`, `enc: A256GCM`, no `zip`, plus `ts` (epoch milliseconds, within ±60s) and `nonce` (string).
+The protected header must be `alg: RSA-OAEP-256`, `enc: A256GCM`, no `zip`, plus:
+
+| Header | Rule |
+|---|---|
+| `rkt` | RFC 7638 SHA-256 thumbprint (base64url) of the key sent in `X-Frontend-Public-Key` |
+| `ts` | Epoch milliseconds, within ±60s of server time |
+| `nonce` | String of 16 to 128 characters, accepted once |
 
 The JWE's plaintext, once decrypted by the backend, is:
 
@@ -103,13 +109,13 @@ Once decrypted by the frontend with its private key, the plaintext is:
 | Status | Condition | Body |
 |---|---|---|
 | `400` | Missing or unsupported `X-Frontend-Public-Key` | plain JSON, nothing is processed |
-| `400` | Bad JWE header, failed decryption, stale or missing `ts`, bad payload | encrypted, generic message |
+| `400` | Bad JWE header, failed decryption, wrong `rkt`, stale or repeated request, replay memory full, bad payload | encrypted, generic message |
 | `400` | Loan validation failed | encrypted, validation message |
 | `500` | Response could not be encrypted | plain JSON, generic message |
 
 ## JWE headers (protected)
 
-Every JWE produced by either side carries at least the following. Requests also carry `ts` and `nonce`.
+Every JWE produced by either side carries at least the following. Requests also carry `rkt`, `ts` and `nonce`.
 
 ```json
 {

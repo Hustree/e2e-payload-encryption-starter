@@ -17,7 +17,7 @@ Neither key pair is persisted: both sides regenerate on restart (backend) or tab
 
 ## Consequences
 
-- **Positive.** Response bodies are unreadable to passive intermediaries. They are not authenticated, and the response key is not bound to the request (see [SECURITY.md](../../SECURITY.md)).
+- **Positive.** Response bodies are unreadable to passive intermediaries. The request names the response key inside its protected header (see [ADR 0004](0004-aad-replay-protection.md)). Responses are still not authenticated (see [SECURITY.md](../../SECURITY.md)).
 - **Positive.** Per-session frontend key pairs mean even a compromised historical response JWE can't be decrypted by anyone except the original tab that received it.
 - **Positive.** The `X-Frontend-Public-Key` header pattern is simple and stateless — the backend doesn't need to track active sessions or keys.
 - **Negative.** Frontend must generate an RSA key pair at startup; in Chrome this takes ~50ms on a modern CPU, imperceptible to users.

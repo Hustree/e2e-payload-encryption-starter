@@ -54,7 +54,7 @@ cd frontend && npx playwright test
    - Add a request model to `backend/src/main/java/com/example/model/`
    - Add a resource class to `backend/src/main/java/com/example/resource/`
    - Inject `HybridEncryptionService`; decrypt request, process, encrypt response using the frontend JWK from the `X-Frontend-Public-Key` header
-   - Decrypt with `HybridEncryptionService.decryptRequest(...)`, which also checks `ts` and `nonce`
+   - Decrypt with `HybridEncryptionService.decryptRequest(...)`, which also checks `rkt`, `ts` and `nonce`
    - Never log the decrypted payload
 2. Frontend:
    - Add an API call in `frontend/src/services/`: use `HybridEncryptionService.encryptData(...)` and `decryptResponse(...)`
@@ -65,9 +65,9 @@ cd frontend && npx playwright test
 
 ## What not to do
 
-- **Don't remove the protected-header `ts` check.** It's the only replay defense in the POC.
+- **Don't remove the protected-header checks** (`rkt`, `ts`, `nonce`). They are the replay defence.
 - **Don't send plaintext request bodies** to endpoints under `/api/encrypted/`. That's what the prefix signals.
 - **Don't log decrypted payloads.** Log server-generated ids and outcomes, never payload content.
-- **Don't set `quarkus.http.cors.origins=*`.** CORS is the last wall between the frontend and arbitrary origins.
+- **Don't set `quarkus.http.cors.origins=*`.** It lets any website's script call the API from a visitor's browser. CORS does not stop non-browser clients.
 - **Don't duplicate the JWE wire format.** If you add a new serialization, you've just forked a well-specified standard. Stick to RFC 7516 compact form.
 

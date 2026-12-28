@@ -1,6 +1,6 @@
 # e2e-payload-encryption-starter
 
-> Reference implementation of end-to-end encrypted request/response payloads between a React frontend and a Quarkus backend — designed to be read and extended by humans **and** AI agents.
+> Encrypted request and response bodies between a React frontend and a Quarkus backend. A starter to read and extend, not a finished security layer.
 
 [![Backend CI](https://github.com/Hustree/e2e-payload-encryption-starter/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/Hustree/e2e-payload-encryption-starter/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/Hustree/e2e-payload-encryption-starter/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/Hustree/e2e-payload-encryption-starter/actions/workflows/frontend-ci.yml)
@@ -11,9 +11,14 @@
 
 ## What this is
 
-A small, opinionated reference implementation showing how to encrypt JSON payloads **in both directions** between a browser and an API server, so that request and response bodies are unreadable to logs and inspectors that sit where TLS has already ended. The wire format is [JWE compact serialization (RFC 7516)](https://www.rfc-editor.org/rfc/rfc7516) with a hybrid envelope of **RSA-OAEP-256** (key wrap) + **AES-256-GCM** (content encryption). Read the threat model below before relying on it: it does not stop an active attacker.
+A small reference for encrypting JSON bodies **in both directions** between a browser and an API server, using [JWE compact serialization (RFC 7516)](https://www.rfc-editor.org/rfc/rfc7516) with **RSA-OAEP-256** (key wrap) and **AES-256-GCM** (content). It is for developers who want to see the whole pattern in a few files.
 
-The project is sized as a **coding-standards exemplar** — small enough that an AI agent can model the entire codebase in context, large enough to demonstrate the real pattern.
+**Know these limits before you use it.** Details are in the [threat model](#threat-model).
+
+- The frontend does **not pin** the backend key. Whoever can change what the server sends can read and forge everything.
+- Responses are **not signed**, and nobody is authenticated.
+- Replay protection is **one process only**. It does not work across several instances that share a key.
+- HTTPS is still required. The demo runs on plain HTTP on localhost.
 
 ## How it works in 30 seconds
 
@@ -23,17 +28,17 @@ sequenceDiagram
     participant B as Browser
     participant S as Backend
 
-    Note over B: Boot — generate ephemeral<br/>RSA key pair (per tab)
+    Note over B: Boot: generate ephemeral<br/>RSA key pair (per tab)
 
     B->>S: GET /.well-known/jwks.json
     S-->>B: backend public JWK (kid)
 
     Note over B: User submits form
-    B->>B: Encrypt JSON → JWE<br/>RSA-OAEP-256 + A256GCM<br/>nonce + ts in the protected header
+    B->>B: Encrypt JSON → JWE<br/>RSA-OAEP-256 + A256GCM<br/>rkt + nonce + ts in the protected header
 
     B->>S: POST /api/encrypted/loan<br/>body { jwe }<br/>header X-Frontend-Public-Key
     S->>S: Decrypt with backend private key
-    S->>S: Check header timestamp (±60s)
+    S->>S: Check response key matches rkt<br/>timestamp within 60s, nonce unused
     S->>S: Process request
     S->>S: Encrypt response → JWE<br/>to frontend public key
     S-->>B: { encrypted: true, jwe }
@@ -43,28 +48,38 @@ sequenceDiagram
 
 ## Threat model
 
-**What it adds over TLS:** bodies stay encrypted after TLS termination. A party that only *reads* traffic there (access logs, APM traces, WAF or CDN body logging, a passive sidecar tap) sees compact JWE, not JSON.
+**What TLS already covers.** With HTTPS, someone on the network cannot read or change requests or responses. If TLS runs all the way into your application process and nothing in between sees plaintext, this pattern adds very little.
+
+**What this adds.** Bodies stay encrypted after TLS is terminated at a load balancer, CDN or proxy. Access logs, body captures, WAF logs and passive taps between that point and the application see compact JWE, not JSON. It does not cover logs or traces taken inside the application after it decrypts.
+
+A request captured there cannot be used again:
+
+- **Resending it** is refused. The server accepts each `nonce` once, and only within 60 seconds of `ts`.
+- **Asking for the reply under another key** is refused. The request names the only response key allowed (`rkt`, its [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) thumbprint), inside the authenticated header.
 
 **What it does not do:**
 
-- **An active attacker on the path or a hostile server wins.** The backend public key and the JavaScript itself arrive over the same TLS channel. Whoever can change responses can swap the JWKS key or the script and read everything.
+- **An active attacker at the terminator or a hostile server wins.** The backend public key and the JavaScript itself come over the same TLS channel. Whoever can change responses can swap the key or the script. A test shows a swapped key reading a request.
+- **Responses can be forged** by anyone who has seen the frontend public key, which travels in a plain header. A test shows this.
 - **A compromised browser wins.** XSS or a malicious extension sees the form before encryption. The private key is not exportable, but injected code can still use it or replace it.
-- **Nobody is authenticated.** Anyone can encrypt a request to the public key. Responses are encrypted, not signed, so anyone who has the frontend public key can forge one.
-- **The response key is not tied to the request.** It travels in a plain header. Someone who captures a request can resend it within 60 seconds with their own key and read the reply, which repeats the submitted data.
-- **Replay is limited, not prevented.** The timestamp is authenticated, so a request expires after 60 seconds. The nonce is not stored.
-- **Headers, URLs, sizes and timing** are visible as usual.
+- **Nobody is authenticated.** Anyone can encrypt a new request to the public key.
+- **Replay memory is local and bounded.** It holds up to 100,000 nonces in one process. When full it refuses new requests, so put rate limiting in front. Several instances sharing a key pair need a shared store.
+- **No forward secrecy.** Whoever gets the backend private key can decrypt requests recorded while that process was running.
+- **Headers, URLs, sizes and timing** stay visible, including the JWE header (`kid`, `rkt`, `ts`, `nonce`).
 
-**Not included:** user authentication, sessions, persistent keys, rate limiting. See [SECURITY.md](SECURITY.md) for the limits and the fixes they need.
+**Not included:** user authentication, sessions, persistent keys, rate limiting. See [SECURITY.md](SECURITY.md) for the limits and possible fixes.
 
 ## Stack
 
 | Layer | Tech |
 |---|---|
-| Backend | Java 17, Quarkus 3, Nimbus JOSE+JWT, commons-codec, JUnit 5, REST-Assured |
-| Frontend | React 19, TypeScript, Create React App, [`jose`](https://github.com/panva/jose) library, axios, Playwright |
+| Backend | Java 17, Quarkus 3, Nimbus JOSE+JWT, JUnit 5, REST-Assured |
+| Frontend | React 19, TypeScript, Create React App (no longer maintained upstream), [`jose`](https://github.com/panva/jose), axios, Playwright |
 | CI | GitHub Actions, CodeQL (Java + TS) |
 
 ## Quick start
+
+You need Java 17 or later and Node 22 or later.
 
 ```bash
 git clone https://github.com/Hustree/e2e-payload-encryption-starter.git
@@ -74,6 +89,14 @@ cd e2e-payload-encryption-starter
 
 Then open http://localhost:3000.
 
+If ports 8080 or 3000 are taken, move both sides together:
+
+```bash
+QUARKUS_HTTP_PORT=8090 PORT=3090 \
+REACT_APP_API_URL=http://localhost:8090 \
+QUARKUS_HTTP_CORS_ORIGINS=http://localhost:3090 ./scripts/dev.sh
+```
+
 - Backend alone: `cd backend && ./mvnw quarkus:dev` → http://localhost:8080
 - Frontend alone: `cd frontend && npm install && npm start` → http://localhost:3000
 - Headless smoke test: `cd scripts && npm install && npm run smoke`
@@ -82,7 +105,7 @@ Then open http://localhost:3000.
 
 - **Bidirectional JWE.** Requests are encrypted to the backend public key, responses to a per-tab frontend public key sent in the `X-Frontend-Public-Key` header.
 - **Hybrid envelope encryption.** A fresh AES key and IV per message, one RSA operation per direction. The server accepts only RSA-OAEP-256 with A256GCM.
-- **Freshness check.** `ts` and `nonce` sit in the JWE protected header, which the GCM tag authenticates. The server rejects requests older or newer than 60 seconds.
+- **Replay checks.** `rkt`, `ts` and `nonce` sit in the JWE protected header, which the GCM tag authenticates. Stale, repeated and re-keyed requests are refused.
 - **JWKS-based key distribution.** The frontend fetches the backend public key from `/.well-known/jwks.json` at boot. A restart creates a new key, so reload the page afterwards.
 - **Ephemeral frontend keys.** Each tab generates its own RSA key pair with a non-exportable private key.
 
@@ -94,7 +117,7 @@ e2e-payload-encryption-starter/
 ├── frontend/                React + jose-library app
 ├── docs/                    Architecture, API, ADRs, encryption primer, glossary
 │   ├── adr/                 Architecture Decision Records
-│   └── assets/              README images (demo.gif, hero.png)
+│   └── assets/              README images (demo.gif)
 ├── demo/sample-requests/    .http fixtures for the REST endpoints
 ├── scripts/dev.sh           Run backend + frontend concurrently
 ├── scripts/smoke-e2e.mjs    Headless bidirectional roundtrip test
@@ -119,7 +142,7 @@ Start with [`CLAUDE.md`](CLAUDE.md). Each major directory (`backend/`, `frontend
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Commits follow Conventional Commits. All PRs require green CI.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Commits follow Conventional Commits. Please keep CI green.
 
 ## Security
 

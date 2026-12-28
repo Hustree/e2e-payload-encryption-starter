@@ -16,19 +16,19 @@ Options:
 
 ## Decision
 
-Ship option (3): a **timestamp window of ±60 seconds**, validated server-side. The timestamp and a random nonce are custom parameters in the JWE protected header. Compact serialization has no separate AAD field; the protected header is itself the authenticated data.
+Ship option (4). The timestamp and a random nonce are custom parameters in the JWE protected header; compact serialization has no separate AAD field, so the protected header is itself the authenticated data. The server accepts a timestamp within ±60 seconds and each nonce once.
 
-An earlier version sent them beside the JWE in the JSON body, where nothing authenticated them. That gave no replay protection.
+The header also carries `rkt`, the RFC 7638 thumbprint of the response key. The server encrypts a reply only to that key, so a captured request cannot be re-answered to someone else, even where the nonce memory cannot see it.
 
-Leave option (4) — nonce uniqueness store — documented as a production hardening step in `SECURITY.md`, not implemented in the POC.
+The first version shipped option (3) alone, which let a captured request be resent within the window under any response key. An even earlier one sent the values beside the JWE in the JSON body, where nothing authenticated them.
 
 ## Consequences
 
-- **Positive.** Stateless backend; any instance can process any message. No cross-instance coordination needed.
-- **Positive.** The GCM tag covers the header, so a captured request cannot be given a new timestamp.
-- **Positive.** 60 seconds is short enough to defeat convenience replays, long enough to tolerate clock drift and slow networks.
-- **Negative.** A sufficiently fast replay within 60 seconds succeeds. For this POC — loan applications are idempotent by business ID — that's acceptable. For payment authorization or similar, add the nonce store (option 4).
-- **Negative.** Clock skew between client and server matters. NTP-synced systems stay well within 60s; misconfigured VMs can fail.
+- **Positive.** The GCM tag covers the header, so a captured request cannot be given a new timestamp, nonce or response key.
+- **Positive.** Memory is bounded: an entry lives only until its timestamp is too old to be accepted.
+- **Negative.** The nonce memory is per process. Instances that share a key pair need a shared store.
+- **Negative.** The memory holds 100,000 entries. When full, new requests are refused rather than accepted unchecked.
+- **Negative.** Clock skew between client and server matters.
 
 ## Alternatives considered
 

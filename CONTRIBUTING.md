@@ -46,15 +46,15 @@ Scopes: `backend`, `frontend`, `crypto`, `api`, `docs`, `ci`. Multiple scopes al
 
 ## What not to do
 
-- Don't weaken the freshness check (`ts` in the protected header) or the pinned algorithms.
+- Don't weaken the replay checks (`rkt`, `ts`, `nonce`) or the pinned algorithms.
 - Don't commit a real encryption key or private JWK to the repo. `.env*` files are gitignored; use `.env.example` for placeholders.
 - Don't log decrypted payloads or key material at any level. Redact in structured logs.
-- Don't set `quarkus.http.cors.origins=*` — CORS is the last wall between the frontend and arbitrary origins.
+- Don't set `quarkus.http.cors.origins=*`. It lets any website's script call the API from a visitor's browser.
 - Don't force-push `main`.
 
 ## Review
 
-One approving review is required. Status checks (`backend-ci`, `frontend-ci`, `codeql`) must be green. Maintainer merges after review.
+Status checks (`backend-ci`, `frontend-ci`, `codeql`) should be green. The maintainer reviews and merges.
 
 ## Releases
 

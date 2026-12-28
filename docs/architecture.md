@@ -16,7 +16,7 @@ sequenceDiagram
     participant FE as Frontend (browser)
     participant BE as Backend (Quarkus)
 
-    Note over FE: At boot — generate ephemeral RSA key pair
+    Note over FE: At boot: generate ephemeral RSA key pair
 
     FE->>BE: GET /.well-known/jwks.json
     BE-->>FE: { keys: [ backend public JWK ] }
@@ -24,11 +24,11 @@ sequenceDiagram
 
     Note over FE: User submits loan form
     FE->>FE: Encrypt JSON → JWE (RSA-OAEP-256 + A256GCM)
-    Note over FE: ts + nonce go in the protected header
+    Note over FE: rkt + ts + nonce go in the protected header
 
     FE->>BE: POST /api/encrypted/loan<br/>body: { jwe }<br/>header: X-Frontend-Public-Key (frontend JWK)
     BE->>BE: Decrypt JWE with backend private key
-    BE->>BE: Check header timestamp (±60s)
+    BE->>BE: Check rkt, timestamp (±60s), unused nonce
     BE->>BE: Process loan → response JSON
     BE->>BE: Import frontend JWK from header
     BE->>BE: Encrypt response → JWE with frontend public key
@@ -42,7 +42,7 @@ sequenceDiagram
 
 TLS only protects data between the browser and whatever terminates TLS — typically a load balancer, CDN, or reverse proxy. Once terminated, the plaintext is visible to every intermediary in the request path: access logs, WAFs, sidecars, and any compromised node between the edge and the application container.
 
-Payload encryption keeps bodies unreadable to parties that only read traffic after TLS has ended: proxy or CDN body logs, passive sidecar taps, APM traces and debug dumps. It does not stop a party that can change traffic. See the threat model in the [README](../README.md#threat-model).
+Payload encryption keeps bodies unreadable to parties that only read traffic after TLS has ended: proxy or CDN body logs, passive sidecar taps, APM traces and debug dumps taken before the application decrypts. It does not stop a party that can change traffic. See the threat model in the [README](../README.md#threat-model).
 
 TLS is still required. JWE sits on top of it, not instead.
 
@@ -86,11 +86,12 @@ The AES key is **ephemeral per payload** — each request generates a new one, w
 
 ## Replay protection
 
-Every request carries `ts` and `nonce` in the JWE protected header, which is:
+Every request carries `rkt`, `ts` and `nonce` in the JWE protected header:
 
-- Authenticated by the GCM tag (changing it breaks decryption)
-- Validated server-side: `ts` must be within ±60s of server time
-- Nonce uniqueness is not enforced in this POC, so a replay inside the window succeeds
+- The GCM tag authenticates the header, so changing it breaks decryption
+- `rkt` must match the response key in `X-Frontend-Public-Key`
+- `ts` must be within ±60s of server time
+- `nonce` is accepted once. The server remembers it until the timestamp would be too old anyway (`ReplayCache`, one process only)
 
 ## What this repo does NOT do (by design)
 

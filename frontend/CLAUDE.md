@@ -44,7 +44,7 @@ frontend/
 
 - `initializeKeys()` — generates the frontend RSA key pair and fetches the backend JWKS. Call once at app boot.
 - `encryptData(data)` returns `{ jwe }` to send as the POST body.
-- `decryptResponse(encryptedResponse)` — takes the backend's `{ encrypted: true, jwe }` and returns the plaintext object.
+- `decryptResponse(jwe)`: takes the `jwe` string from the backend's `{ encrypted: true, jwe }` and returns the plaintext object.
 - `getFrontendPublicKeyJWK()`: returns the JWK to send in the `X-Frontend-Public-Key` header.
 
 Wrap all encrypted API calls through this service. Don't import `jose` directly from components.
@@ -68,7 +68,7 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 ## Testing conventions
 
 - **Jest/RTL** (unit): `*.test.tsx` next to the code. See `App.test.tsx` for the pattern.
-- **Playwright** (E2E): `tests/*.spec.ts`. `playwright.config.ts` auto-starts the frontend dev server; **you must start the backend separately** before running E2E (or adjust `webServer` in the config to start both).
+- **Playwright** (E2E): `tests/*.spec.ts`. `playwright.config.ts` auto-starts the frontend dev server; **you must start the backend separately** before running E2E. Set `PORT` and `REACT_APP_API_URL` to move off the default ports.
 - Write E2E that exercises the full bidirectional flow — encrypted submit, decrypted render.
 
 ## Gotchas
