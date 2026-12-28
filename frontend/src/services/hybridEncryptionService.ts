@@ -1,4 +1,4 @@
-import { CompactEncrypt, compactDecrypt, importJWK } from 'jose';
+import { CompactEncrypt, calculateJwkThumbprint, compactDecrypt, importJWK } from 'jose';
 
 export interface EncryptedPayload {
   jwe: string;
@@ -48,14 +48,10 @@ export class HybridEncryptionService {
       );
 
       if (!encKeyJwk) {
-        console.warn('No RSA-OAEP-256 key found, using first available key');
-        const firstKey = jwks.keys[0];
-        this.keyId = firstKey.kid;
-        this.backendPublicKey = await importJWK(firstKey, 'RSA-OAEP-256');
-      } else {
-        this.keyId = encKeyJwk.kid;
-        this.backendPublicKey = await importJWK(encKeyJwk, 'RSA-OAEP-256');
+        throw new Error('No RSA-OAEP-256 encryption key in the JWKS response');
       }
+      this.keyId = encKeyJwk.kid;
+      this.backendPublicKey = await importJWK(encKeyJwk, 'RSA-OAEP-256');
 
       console.log(`Successfully loaded backend public key with ID: ${this.keyId}`);
     } catch (error) {
@@ -73,13 +69,17 @@ export class HybridEncryptionService {
       // Convert data to JSON string
       const plaintext = new TextEncoder().encode(JSON.stringify(data));
 
-      // ts and nonce sit in the protected header, which the GCM tag authenticates
+      // The server answers only to the key named here, so a captured request cannot be answered to another one
+      const rkt = await calculateJwkThumbprint(await this.getFrontendPublicKeyJWK());
+
+      // rkt, ts and nonce sit in the protected header, which the GCM tag authenticates
       const jwe = await new CompactEncrypt(plaintext)
         .setProtectedHeader({
           alg: 'RSA-OAEP-256',
           enc: 'A256GCM',
           kid: this.keyId,
           typ: 'JWE',
+          rkt,
           ts: Date.now(),
           nonce: crypto.randomUUID()
         })
@@ -102,7 +102,10 @@ export class HybridEncryptionService {
       console.log('Decrypting JWE response from backend...');
 
       // Use the private key directly - JOSE library can work with CryptoKey
-      const { plaintext } = await compactDecrypt(jweToken, this.frontendKeyPair.privateKey);
+      const { plaintext } = await compactDecrypt(jweToken, this.frontendKeyPair.privateKey, {
+        keyManagementAlgorithms: ['RSA-OAEP-256'],
+        contentEncryptionAlgorithms: ['A256GCM'],
+      });
 
       // Convert back to JSON
       const decryptedJson = new TextDecoder().decode(plaintext);

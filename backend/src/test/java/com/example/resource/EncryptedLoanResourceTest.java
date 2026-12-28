@@ -6,6 +6,7 @@ import com.nimbusds.jose.crypto.RSAEncrypter;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
@@ -40,6 +41,7 @@ class EncryptedLoanResourceTest {
 
     private static String jwe(JWEAlgorithm alg, EncryptionMethod enc, Long ts, String plaintext) throws Exception {
         JWEHeader.Builder header = new JWEHeader.Builder(alg, enc);
+        header.customParam("rkt", frontendKey.computeThumbprint().toString());
         if (ts != null) {
             header.customParam("ts", ts).customParam("nonce", UUID.randomUUID().toString());
         }
@@ -139,6 +141,42 @@ class EncryptedLoanResourceTest {
         Response response = submit(Map.of("encryptedData", "AAAAAAAAAAAAAAAAAAAAAA=="),
                 frontendKey.toPublicJWK().toJSONString());
         assertEquals(400, response.statusCode());
+    }
+
+    @Test
+    void replayedRequest_isRejected() throws Exception {
+        String captured = validJwe(LOAN);
+        assertEquals(201, submit(captured).statusCode());
+
+        Response replay = submit(captured);
+        assertEquals(400, replay.statusCode());
+        assertEquals("Request could not be processed", decrypt(replay).get("message"));
+    }
+
+    @Test
+    void capturedRequest_cannotBeAnsweredToAnotherKey() throws Exception {
+        RSAKey attacker = new RSAKeyGenerator(2048)
+                .keyUse(KeyUse.ENCRYPTION).algorithm(JWEAlgorithm.RSA_OAEP_256).generate();
+        // Sent with the attacker's key before the server has ever seen it, so only the binding can stop it.
+        Response response = submit(Map.of("jwe", validJwe(LOAN)), attacker.toPublicJWK().toJSONString());
+        assertEquals(400, response.statusCode());
+
+        JWEObject object = JWEObject.parse(response.jsonPath().getString("jwe"));
+        object.decrypt(new RSADecrypter(attacker));
+        assertFalse(object.getPayload().toString().contains("CUST-1"));
+    }
+
+    @Test
+    void oversizedFrontendKey_isRejected() throws Exception {
+        byte[] modulus = new byte[2048]; // 16384 bits
+        new java.util.Random(1).nextBytes(modulus);
+        modulus[0] |= (byte) 0x80;
+        modulus[modulus.length - 1] |= 1;
+        RSAKey huge = new RSAKey.Builder(Base64URL.encode(modulus), Base64URL.encode(new byte[] {1, 0, 1}))
+                .keyUse(KeyUse.ENCRYPTION).algorithm(JWEAlgorithm.RSA_OAEP_256).build();
+        Response response = submit(Map.of("jwe", validJwe(LOAN)), huge.toJSONString());
+        assertEquals(400, response.statusCode());
+        assertEquals("Missing or unsupported X-Frontend-Public-Key", response.jsonPath().getString("message"));
     }
 
     @Test

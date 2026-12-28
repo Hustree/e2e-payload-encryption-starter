@@ -47,7 +47,7 @@ public class EncryptedLoanResource {
 
         try {
             LoanApplication application = objectMapper.readValue(
-                    hybridService.decryptRequest(payload.getJwe()), LoanApplication.class);
+                    hybridService.decryptRequest(payload.getJwe(), frontendKey), LoanApplication.class);
 
             application.setApplicationId("LOAN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             application.setTimestamp(Instant.now());

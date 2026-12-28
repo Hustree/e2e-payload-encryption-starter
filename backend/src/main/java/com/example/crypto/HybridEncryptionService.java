@@ -9,21 +9,25 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.text.ParseException;
-import java.time.Instant;
 
 @ApplicationScoped
 public class HybridEncryptionService {
 
     private static final long MAX_SKEW_MILLIS = 60_000;
+    private static final int MAX_REMEMBERED_NONCES = 100_000;
+
+    private final ReplayCache replayCache =
+            new ReplayCache(MAX_SKEW_MILLIS, MAX_REMEMBERED_NONCES, System::currentTimeMillis);
 
     @Inject
     RSAKeyManager keyManager;
     
     /**
      * Decrypts a request JWE. Only RSA-OAEP-256 with A256GCM and no compression is accepted.
-     * Freshness is read from the protected header, which GCM authenticates.
+     * The protected header, which GCM authenticates, must name the response key ({@code rkt}, its
+     * RFC 7638 thumbprint) and carry a fresh {@code ts} with a {@code nonce} not seen before.
      */
-    public String decryptRequest(String jweToken) throws Exception {
+    public String decryptRequest(String jweToken, RSAKey responseKey) throws Exception {
         JWEObject jweObject = JWEObject.parse(jweToken);
         JWEHeader header = jweObject.getHeader();
 
@@ -35,20 +39,25 @@ public class HybridEncryptionService {
 
         jweObject.decrypt(new RSADecrypter(keyManager.getPrivateKey()));
 
-        if (!(header.getCustomParam("ts") instanceof Number ts)
-                || !(header.getCustomParam("nonce") instanceof String)
-                || Math.abs(Instant.now().toEpochMilli() - ts.longValue()) > MAX_SKEW_MILLIS) {
-            throw new IllegalArgumentException("Missing or stale ts/nonce in protected header");
+        if (!responseKey.computeThumbprint().toString().equals(header.getCustomParam("rkt"))) {
+            throw new IllegalArgumentException("Response key does not match the request");
         }
+        if (!(header.getCustomParam("ts") instanceof Number ts)
+                || !(header.getCustomParam("nonce") instanceof String nonce)
+                || nonce.length() < 16 || nonce.length() > 128) {
+            throw new IllegalArgumentException("Missing ts or nonce in protected header");
+        }
+        replayCache.accept(nonce, ts.longValue());
 
         return jweObject.getPayload().toString();
     }
 
-    /** Parses the caller's response key: a public RSA encryption key of at least 2048 bits. */
+    /** Parses the caller's response key: a public RSA encryption key of 2048 to 4096 bits. */
     public RSAKey parseFrontendKey(String jwkJson) throws ParseException {
         RSAKey key = RSAKey.parse(jwkJson);
         if (key.isPrivate()
                 || key.size() < 2048
+                || key.size() > 4096
                 || !KeyUse.ENCRYPTION.equals(key.getKeyUse())
                 || !JWEAlgorithm.RSA_OAEP_256.equals(key.getAlgorithm())) {
             throw new IllegalArgumentException("Unsupported frontend key");

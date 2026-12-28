@@ -17,6 +17,7 @@ import {
   importJWK,
   exportJWK,
   generateKeyPair,
+  calculateJwkThumbprint,
 } from 'jose';
 
 const API_BASE = process.env.API_BASE || 'http://localhost:8080';
@@ -57,6 +58,7 @@ async function main() {
       alg: 'RSA-OAEP-256',
       enc: 'A256GCM',
       kid: beKeyJwk.kid,
+      rkt: await calculateJwkThumbprint(feJwk),
       ts: Date.now(),
       nonce: crypto.randomUUID(),
     })
@@ -88,8 +90,9 @@ async function main() {
     console.log(JSON.stringify(decoded, null, 2));
     console.log('\n[smoke] OK — full bidirectional flow verified.');
   } else {
-    console.log('\n[smoke] WARNING — response was not encrypted as expected.');
-    console.log(JSON.stringify(body, null, 2));
+    console.error('\n[smoke] ERROR: response was not encrypted as expected.');
+    console.error(JSON.stringify(body, null, 2));
+    process.exit(1);
   }
 }
 
