@@ -76,7 +76,7 @@ frontend/src
 
 | Key | Owner | Lifecycle | Exposed via |
 |---|---|---|---|
-| Backend RSA private key | Backend process memory | Per-process (not persisted in this POC) | Never leaves the backend |
+| Backend RSA private key | Backend process memory | Per-process (not persisted in this project) | Never leaves the backend |
 | Backend RSA public key | Backend → JWKS | Rotated by restart | `GET /.well-known/jwks.json` |
 | Frontend RSA private key | Browser memory | Per tab/session | Never leaves the browser |
 | Frontend RSA public key | Frontend → HTTP header | Per request | `X-Frontend-Public-Key` header (JWK) |

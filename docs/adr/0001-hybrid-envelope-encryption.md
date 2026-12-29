@@ -25,6 +25,6 @@ Use hybrid envelope encryption: **RSA-OAEP-256** to wrap a freshly generated **A
 
 ## Alternatives considered
 
-1. **ECDH-ES + A256GCM.** Elliptic-curve Diffie-Hellman key agreement. Smaller keys, faster than RSA. Rejected for this POC because RSA + `use: enc` JWKs have broader library support; a follow-up ADR can introduce ECDH once the team is comfortable with the JWE primitives.
+1. **ECDH-ES + A256GCM.** Elliptic-curve Diffie-Hellman key agreement. Smaller keys, faster than RSA. Rejected for this project because RSA + `use: enc` JWKs have broader library support; a follow-up ADR can introduce ECDH once the team is comfortable with the JWE primitives.
 2. **Signal-style double ratchet.** True forward secrecy per message. Rejected — massive overkill for request/response API encryption, and forces state management the frontend isn't set up for.
 3. **Pure TLS with mTLS client certs.** Relies on the TLS terminator not being adversarial; doesn't defend against CDN/proxy logging of plaintext bodies. Complementary to JWE, not a replacement.
