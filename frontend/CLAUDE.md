@@ -9,6 +9,7 @@ npm install          # once
 npm start            # :3000 — requires backend running on :8080
 npm run build        # production bundle
 npm test             # Vitest, one run
+npm run lint         # ESLint (eslint.config.js)
 npx playwright test  # Playwright E2E (requires backend running)
 ```
 
@@ -64,7 +65,7 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 ## Vite notes
 
 - Env vars must be prefixed `VITE_*` to be exposed to the browser. Read them with `import.meta.env`.
-- `vite build` does not check types or lint. Run `npx tsc --noEmit` (CI does).
+- `vite build` does not check types or lint. Run `npx tsc --noEmit` and `npm run lint` (CI does both).
 - `npm test` runs once. Use `npx vitest` for watch mode.
 - Tests load the browser build of `jose` (see `vite.config.ts`), so they use Web Crypto as the app does.
 - No TypeScript path aliases configured — use relative imports.

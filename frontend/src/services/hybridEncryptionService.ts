@@ -1,13 +1,19 @@
-import { CompactEncrypt, calculateJwkThumbprint, compactDecrypt, importJWK } from 'jose';
+import { CompactEncrypt, calculateJwkThumbprint, compactDecrypt, importJWK, type JWK } from 'jose';
 
 export interface EncryptedPayload {
   jwe: string;
 }
 
+export interface DecryptedResponse {
+  message?: string;
+  encryptionMethod?: string;
+  [field: string]: unknown;
+}
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export class HybridEncryptionService {
-  private static backendPublicKey: any = null;
+  private static backendPublicKey: Awaited<ReturnType<typeof importJWK>> | null = null;
   private static keyId: string = '';
   private static frontendKeyPair: CryptoKeyPair | null = null;
   private static frontendKeyId: string = '';
@@ -43,7 +49,7 @@ export class HybridEncryptionService {
         throw new Error('No keys found in JWKS response');
       }
 
-      const encKeyJwk = jwks.keys.find((k: any) =>
+      const encKeyJwk = jwks.keys.find((k: JWK) =>
         k.use === 'enc' && k.alg === 'RSA-OAEP-256'
       );
 
@@ -56,11 +62,11 @@ export class HybridEncryptionService {
       console.log(`Successfully loaded backend public key with ID: ${this.keyId}`);
     } catch (error) {
       console.error('Failed to initialize encryption keys:', error);
-      throw new Error(`Key initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(`Key initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
     }
   }
   
-  static async encryptData(data: any): Promise<EncryptedPayload> {
+  static async encryptData(data: unknown): Promise<EncryptedPayload> {
     if (!this.backendPublicKey) {
       await this.initializeKeys();
     }
@@ -83,17 +89,17 @@ export class HybridEncryptionService {
           ts: Date.now(),
           nonce: crypto.randomUUID()
         })
-        .encrypt(this.backendPublicKey);
+        .encrypt(this.backendPublicKey!);
 
       return { jwe };
 
     } catch (error) {
       console.error('Encryption error:', error);
-      throw new Error(`Failed to encrypt data: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(`Failed to encrypt data: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
     }
   }
 
-  static async decryptResponse(jweToken: string): Promise<any> {
+  static async decryptResponse(jweToken: string): Promise<DecryptedResponse> {
     if (!this.frontendKeyPair) {
       throw new Error('Frontend key pair not initialized');
     }
@@ -116,11 +122,11 @@ export class HybridEncryptionService {
 
     } catch (error) {
       console.error('Response decryption error:', error);
-      throw new Error(`Failed to decrypt response: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(`Failed to decrypt response: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
     }
   }
 
-  static async getFrontendPublicKeyJWK(): Promise<any> {
+  static async getFrontendPublicKeyJWK(): Promise<JWK> {
     if (!this.frontendKeyPair) {
       throw new Error('Frontend key pair not initialized');
     }
@@ -132,10 +138,10 @@ export class HybridEncryptionService {
         kid: this.frontendKeyId,
         use: 'enc',
         alg: 'RSA-OAEP-256'
-      };
+      } as JWK;
     } catch (error) {
       console.error('Failed to export frontend public key:', error);
-      throw new Error(`Failed to export public key: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(`Failed to export public key: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
     }
   }
   

@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.spyOn(HybridEncryptionService, 'initializeKeys').mockResolvedValue();
   vi.spyOn(HybridEncryptionService, 'isInitialized').mockReturnValue(true);
   vi.spyOn(HybridEncryptionService, 'encryptData').mockResolvedValue({ jwe: 'request.jwe' });
-  vi.spyOn(HybridEncryptionService, 'getFrontendPublicKeyJWK').mockResolvedValue({});
+  vi.spyOn(HybridEncryptionService, 'getFrontendPublicKeyJWK').mockResolvedValue({ kty: 'RSA' });
   vi.spyOn(HybridEncryptionService, 'decryptResponse').mockResolvedValue({ applicationId: 'LOAN-FIRST' });
 });
 

@@ -25,7 +25,7 @@ const LoanApplicationForm: React.FC = () => {
   });
   
   const [encryptedPayload, setEncryptedPayload] = useState<string>('');
-  const [decryptedResponse, setDecryptedResponse] = useState<any>(null);
+  const [decryptedResponse, setDecryptedResponse] = useState<object | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
@@ -37,7 +37,7 @@ const LoanApplicationForm: React.FC = () => {
       try {
         await HybridEncryptionService.initializeKeys();
         setKeyStatus(`Ready - Key ID: ${HybridEncryptionService.getKeyId()}`);
-      } catch (error) {
+      } catch {
         setKeyStatus('Failed to load keys - Backend not available');
         setError('Failed to initialize encryption keys. Please ensure the backend is running.');
       }
@@ -90,16 +90,19 @@ const LoanApplicationForm: React.FC = () => {
 
       setDecryptedResponse(responseData);
       setSuccess(`Loan application submitted successfully using ${responseData.encryptionMethod || 'Unknown encryption'}!`);
-    } catch (err: any) {
+    } catch (err) {
+      const data = axios.isAxiosError<{ encrypted?: boolean; jwe?: string; message?: string }>(err)
+        ? err.response?.data
+        : undefined;
       try {
         // Try to decrypt error response if it's encrypted
-        if (err.response?.data?.encrypted && err.response?.data?.jwe) {
-          const decryptedError = await HybridEncryptionService.decryptResponse(err.response.data.jwe);
+        if (data?.encrypted && data.jwe) {
+          const decryptedError = await HybridEncryptionService.decryptResponse(data.jwe);
           setError(decryptedError.message || 'Failed to submit application');
         } else {
-          setError(err.response?.data?.message || 'Failed to submit application');
+          setError(data?.message || 'Failed to submit application');
         }
-      } catch (decryptError) {
+      } catch {
         setError('Failed to submit application and decrypt error response');
       }
     } finally {
@@ -124,8 +127,8 @@ const LoanApplicationForm: React.FC = () => {
         encryptionMethod: 'JWE (AES-256-GCM + RSA-OAEP-256)',
         note: 'Frontend encryption test - decryption requires backend'
       });
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
   

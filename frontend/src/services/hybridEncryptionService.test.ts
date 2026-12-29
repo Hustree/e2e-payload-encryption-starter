@@ -16,7 +16,7 @@ import { HybridEncryptionService } from './hybridEncryptionService';
 beforeAll(async () => {
   const { publicKey } = await generateKeyPair('RSA-OAEP-256', { extractable: true });
   const jwk = { ...(await exportJWK(publicKey)), kid: 'backend-test', use: 'enc', alg: 'RSA-OAEP-256' };
-  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as unknown as typeof fetch;
   vi.spyOn(console, 'log').mockImplementation(() => {});
   await HybridEncryptionService.initializeKeys();
 });
@@ -32,7 +32,7 @@ test('puts a timestamp and nonce in the authenticated protected header', async (
 });
 
 test('generates a response private key that cannot be exported', async () => {
-  const pair: CryptoKeyPair = (HybridEncryptionService as any).frontendKeyPair;
+  const pair: CryptoKeyPair = (HybridEncryptionService as unknown as { frontendKeyPair: CryptoKeyPair }).frontendKeyPair;
   expect(pair.privateKey.extractable).toBe(false);
   const jwk = await HybridEncryptionService.getFrontendPublicKeyJWK();
   expect(jwk.kty).toBe('RSA');
@@ -69,7 +69,7 @@ test('LIMIT: responses are not signed, so the public key is enough to forge one'
 });
 
 const jwksReturns = async (jwk: object) => {
-  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as unknown as typeof fetch;
   HybridEncryptionService.clearKeys();
   await HybridEncryptionService.initializeKeys();
 };
