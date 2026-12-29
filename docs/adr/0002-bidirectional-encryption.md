@@ -5,7 +5,7 @@
 
 ## Context
 
-Many "encrypted API" demos encrypt only the request payload and return a plaintext JSON response. That's cheaper to build — the frontend never needs its own key pair, and the server doesn't need to parse a JWK from a header.
+Many "encrypted API" demos encrypt only the request payload and return a plaintext JSON response. That's cheaper to build: the frontend never needs its own key pair, and the server doesn't need to parse a JWK from a header.
 
 But it leaves the response body readable by every intermediary: the same CDN, proxy, sidecar, and log collector that the request-side encryption was introduced to defend against. If a loan application's details are sensitive inbound, the approval status and `applicationId` are equally sensitive outbound.
 

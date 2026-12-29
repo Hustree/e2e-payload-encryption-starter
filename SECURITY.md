@@ -34,7 +34,7 @@ This repo ships with:
 - **CodeQL** scans on PRs and weekly cron (Java + TypeScript).
 - **No secrets tracked** — `.env*` files are gitignored; `.env.example` holds placeholders only.
 
-## Known limitations (by design — this is a reference project)
+## Known limitations (by design, since this is a reference project)
 
 These are documented here rather than silently shipped:
 
@@ -51,4 +51,4 @@ These are documented here rather than silently shipped:
 ## Out of scope
 
 - Denial of service via large request bodies — Quarkus defaults cap input size, but a determined attacker can still exhaust the network. Put the service behind a rate-limiting reverse proxy.
-- Side-channel attacks on the underlying crypto primitives — the project relies on `nimbus-jose-jwt` (Java) and `jose` (JavaScript), both vetted libraries. Vulnerabilities in those libraries should be reported upstream.
+- Side-channel attacks on the underlying crypto primitives: the project relies on `nimbus-jose-jwt` (Java) and `jose` (JavaScript), both vetted libraries. Vulnerabilities in those libraries should be reported upstream.
