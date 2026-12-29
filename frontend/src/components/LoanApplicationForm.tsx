@@ -57,6 +57,7 @@ const LoanApplicationForm: React.FC = () => {
     e.preventDefault();
     setError('');
     setSuccess('');
+    setDecryptedResponse(null);
     setLoading(true);
     
     try {
@@ -112,6 +113,8 @@ const LoanApplicationForm: React.FC = () => {
       }
 
       const encryptedPayload = await HybridEncryptionService.encryptData(formData);
+      setError('');
+      setSuccess('');
       setEncryptedPayload(encryptedPayload.jwe);
       setDecryptedResponse({
         ...formData,
