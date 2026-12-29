@@ -23,3 +23,7 @@ npm run smoke
 ```
 
 The script prints the compact-JWE request, POSTs it, and pretty-prints the decrypted response.
+
+## `record-demo.mjs`
+
+Records `docs/assets/demo.gif` from the running app. See [docs/assets](../docs/assets/README.md).

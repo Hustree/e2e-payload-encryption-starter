@@ -4,21 +4,13 @@ Images embedded in top-level documentation (README, docs/*).
 
 ## `demo.gif`
 
-Short screen recording of the end-to-end encrypted flow — form submit → encrypted request in the Network tab → decrypted response rendered. Target length: 10–20 seconds, under 4 MB.
+Short recording of the end-to-end encrypted flow: fill the form, submit, then what was typed, what was sent and what came back. Keep it under 2.5 MB, with made-up names only.
 
-Suggested recorders:
+Record it again after the screen changes:
 
-- **macOS** — [LICEcap](https://www.cockos.com/licecap/) or [Kap](https://getkap.co/) (both output GIF/MP4 directly)
-- **Windows/Linux** — [Peek](https://github.com/phw/peek) or [ScreenToGif](https://www.screentogif.com/)
-- **Terminal flow only** — [asciinema](https://asciinema.org/) + [agg](https://github.com/asciinema/agg) → GIF
-
-Recording steps:
-
-1. `./scripts/dev.sh`
-2. Open http://localhost:3000, hard-refresh to clear any cached `kid`.
-3. Open DevTools → Network tab, filter for `loan`.
-4. Record: fill form → submit → expand the request → show the compact-JWE body → show decrypted response in the UI.
-5. Save as `demo.gif` in this folder. The root `README.md` already references it.
+1. `cd frontend && npm ci`
+2. `./scripts/dev.sh`
+3. In another terminal, from the repo root: `node scripts/record-demo.mjs` (needs ffmpeg)
 
 ## `hero.png`
 
