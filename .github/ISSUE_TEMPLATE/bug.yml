@@ -29,7 +29,7 @@ body:
     id: env
     attributes:
       label: Environment
-      placeholder: macOS 15, JDK 17, Node 20
+      placeholder: macOS 15, JDK 17, Node 24
   - type: textarea
     id: logs
     attributes:

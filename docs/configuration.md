@@ -35,11 +35,11 @@ RSA key material for the JWE path is generated in-process at startup by `RSAKeyM
 
 ## Frontend env
 
-Frontend uses Create React App's `REACT_APP_*` convention. Copy `.env.example` → `.env.local` for local overrides.
+Frontend uses Vite's `VITE_*` convention. Copy `.env.example` → `.env.local` for local overrides.
 
 | Env var | Default | Effect |
 |---|---|---|
-| `REACT_APP_API_URL` | `http://localhost:8080` | Base URL for backend API calls (including JWKS fetch) |
+| `VITE_API_URL` | `http://localhost:8080` | Base URL for backend API calls (including JWKS fetch) |
 
 ## Environment-specific notes
 

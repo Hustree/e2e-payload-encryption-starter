@@ -32,7 +32,7 @@ Tests:
 
 ```bash
 cd backend && ./mvnw verify
-cd frontend && npm test -- --watchAll=false && npm run build
+cd frontend && npm test && npm run build
 cd frontend && npx playwright test
 ```
 

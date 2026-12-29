@@ -74,12 +74,12 @@ A request captured there cannot be used again:
 | Layer | Tech |
 |---|---|
 | Backend | Java 17, Quarkus 3, Nimbus JOSE+JWT, JUnit 5, REST-Assured |
-| Frontend | React 19, TypeScript, Create React App (no longer maintained upstream), [`jose`](https://github.com/panva/jose), axios, Playwright |
+| Frontend | React 19, TypeScript, Vite, Vitest, [`jose`](https://github.com/panva/jose), axios, Playwright |
 | CI | GitHub Actions, CodeQL (Java + TS) |
 
 ## Quick start
 
-You need Java 17 or later and Node 22 or later.
+You need Java 17 or later and Node 22.22.2 or later, or 24.15 or later.
 
 ```bash
 git clone https://github.com/Hustree/e2e-payload-encryption-starter.git
@@ -93,7 +93,7 @@ If ports 8080 or 3000 are taken, move both sides together:
 
 ```bash
 QUARKUS_HTTP_PORT=8090 PORT=3090 \
-REACT_APP_API_URL=http://localhost:8090 \
+VITE_API_URL=http://localhost:8090 \
 QUARKUS_HTTP_CORS_ORIGINS=http://localhost:3090 ./scripts/dev.sh
 ```
 

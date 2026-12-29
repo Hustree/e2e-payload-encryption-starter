@@ -1,6 +1,6 @@
 # Frontend — Agent Orientation
 
-React 19 + TypeScript + Create React App (`react-scripts`) + `jose` library + axios + Playwright. Read this file before editing.
+React 19 + TypeScript + Vite + Vitest + `jose` library + axios + Playwright. Read this file before editing.
 
 ## How to run
 
@@ -8,7 +8,7 @@ React 19 + TypeScript + Create React App (`react-scripts`) + `jose` library + ax
 npm install          # once
 npm start            # :3000 — requires backend running on :8080
 npm run build        # production bundle
-npm test             # jest via react-scripts
+npm test             # Vitest, one run
 npx playwright test  # Playwright E2E (requires backend running)
 ```
 
@@ -16,7 +16,9 @@ npx playwright test  # Playwright E2E (requires backend running)
 
 ```
 frontend/
-├── public/                         static shell (index.html, favicon, manifest)
+├── index.html                      page shell, loads src/index.tsx
+├── vite.config.ts                  dev server, build and test settings
+├── public/                         copied as is into the build (robots.txt)
 ├── src/
 │   ├── index.tsx                   entry → mounts <App/>
 │   ├── App.tsx                     shell
@@ -26,7 +28,7 @@ frontend/
 │       └── hybridEncryptionService.ts   JWE encrypt/decrypt via `jose` library
 ├── tests/
 │   └── encryption-e2e.spec.ts      Playwright bidirectional flow test
-└── .env.example                    REACT_APP_API_URL
+└── .env.example                    VITE_API_URL
 ```
 
 ## Crypto conventions
@@ -59,16 +61,18 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 2. In the component, await the service function and render the plaintext result.
 3. Never render or log the raw JWE in production — it doesn't leak plaintext, but it does leak traffic patterns.
 
-## React Scripts quirks
+## Vite notes
 
-- This project uses CRA (`react-scripts@5.0.1`), not Vite. Env vars must be prefixed `REACT_APP_*` to be exposed to the browser.
-- `npm test` runs jest in watch mode by default. Use `npm test -- --watchAll=false` in CI and for one-shot runs.
+- Env vars must be prefixed `VITE_*` to be exposed to the browser. Read them with `import.meta.env`.
+- `vite build` does not check types or lint. Run `npx tsc --noEmit` (CI does).
+- `npm test` runs once. Use `npx vitest` for watch mode.
+- Tests load the browser build of `jose` (see `vite.config.ts`), so they use Web Crypto as the app does.
 - No TypeScript path aliases configured — use relative imports.
 
 ## Testing conventions
 
-- **Jest/RTL** (unit): `*.test.tsx` next to the code. See `App.test.tsx` for the pattern.
-- **Playwright** (E2E): `tests/*.spec.ts`. `playwright.config.ts` auto-starts the frontend dev server; **you must start the backend separately** before running E2E. Set `PORT` and `REACT_APP_API_URL` to move off the default ports.
+- **Vitest/RTL** (unit): `*.test.tsx` next to the code. See `App.test.tsx` for the pattern.
+- **Playwright** (E2E): `tests/*.spec.ts`. `playwright.config.ts` auto-starts the frontend dev server; **you must start the backend separately** before running E2E. Set `PORT` and `VITE_API_URL` to move off the default ports.
 - Write E2E that exercises the full bidirectional flow — encrypted submit, decrypted render.
 
 ## Gotchas
@@ -79,6 +83,5 @@ Wrap all encrypted API calls through this service. Don't import `jose` directly 
 
 ## Files you should not edit without a good reason
 
-- `package.json` scripts — `react-scripts` builds assume the default layout.
-- `tsconfig.json` — CRA controls most of the options; overriding can break the build.
+- `vite.config.ts`: the port must match the backend CORS origin, and the build folder is `build/`.
 - `services/hybridEncryptionService.ts`: core encryption module. Any change here requires a test covering happy path + response decryption.

@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Java 17+** — `java --version`
-- **Node 22+**: `node --version`
+- **Node 22.22.2+ or 24.15+**: `node --version`
 - **Maven** — bundled as `./mvnw` in `backend/`
 - **npm** — bundled with Node
 
@@ -41,7 +41,7 @@ cd frontend
 npm install
 npm start             # dev server on :3000
 npm run build         # production bundle
-npm test              # jest via react-scripts
+npm test              # Vitest, one run
 npx playwright test   # Playwright E2E (requires backend running)
 ```
 

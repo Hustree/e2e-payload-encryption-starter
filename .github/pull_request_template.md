@@ -9,7 +9,7 @@
 ## Verification
 
 - [ ] `./mvnw verify` green (if backend touched)
-- [ ] `npm ci && npx tsc --noEmit && npm test -- --watchAll=false && npm run build` green (if frontend touched)
+- [ ] `npm ci && npx tsc --noEmit && npm test && npm run build` green (if frontend touched)
 - [ ] `scripts/smoke-e2e.mjs` passes against local backend (if crypto path touched)
 - [ ] Docs updated (`docs/api.md`, `docs/configuration.md`, or relevant `CLAUDE.md`)
 - [ ] ADR added if the decision is non-obvious

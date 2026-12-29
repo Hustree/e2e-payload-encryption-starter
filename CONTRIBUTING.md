@@ -17,7 +17,7 @@ Thanks for your interest. This repo is a reference implementation, but patches a
 
    ```bash
    cd backend && ./mvnw verify
-   cd ../frontend && npm ci && npm test -- --watchAll=false && npm run build
+   cd ../frontend && npm ci && npx tsc --noEmit && npm test && npm run build
    ```
 
 5. Open a PR against `main`. Fill out the PR template.
