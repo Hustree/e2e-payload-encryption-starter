@@ -1,13 +1,8 @@
 import React from 'react';
-import './App.css';
 import LoanApplicationForm from './components/LoanApplicationForm';
 
 function App() {
-  return (
-    <div className="App">
-      <LoanApplicationForm />
-    </div>
-  );
+  return <LoanApplicationForm />;
 }
 
 export default App;

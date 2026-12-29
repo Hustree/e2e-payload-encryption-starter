@@ -30,6 +30,7 @@ const LoanApplicationForm: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
   const [keyStatus, setKeyStatus] = useState<string>('Initializing...');
+  const [localPreview, setLocalPreview] = useState(false);
   
   useEffect(() => {
     const initKeys = async () => {
@@ -58,6 +59,7 @@ const LoanApplicationForm: React.FC = () => {
     setError('');
     setSuccess('');
     setDecryptedResponse(null);
+    setLocalPreview(false);
     setLoading(true);
     
     try {
@@ -115,6 +117,7 @@ const LoanApplicationForm: React.FC = () => {
       const encryptedPayload = await HybridEncryptionService.encryptData(formData);
       setError('');
       setSuccess('');
+      setLocalPreview(true);
       setEncryptedPayload(encryptedPayload.jwe);
       setDecryptedResponse({
         ...formData,
@@ -127,16 +130,17 @@ const LoanApplicationForm: React.FC = () => {
   };
   
   return (
-    <div className="form-container">
-      <h1>Loan Application - Encrypted Submission POC</h1>
-      
-      <div className="encryption-status">
-        <h3>Hybrid Encryption (JWE: AES-256-GCM + RSA-OAEP-256)</h3>
-        <div className="key-status">
-          <strong>Status:</strong> {keyStatus}
-        </div>
-      </div>
-      
+    <main className="page">
+      <h1>Encrypted loan application</h1>
+      <p className="intro">
+        A sample form that encrypts request and response bodies between this browser tab and the server.
+        It is a reference to read and extend, and it does not replace HTTPS.
+      </p>
+
+      <p className="key-status" aria-live="polite">
+        Encryption keys: <span>{keyStatus}</span>
+      </p>
+
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="customerId">Customer ID:</label>
@@ -229,32 +233,37 @@ const LoanApplicationForm: React.FC = () => {
         </div>
       </form>
       
-      {error && <div className="error-message" role="alert">{error}</div>}
-      {success && <div className="success-message" role="status">{success}</div>}
-      
-      <div className="debug-section">
-        <h2>Debug Information</h2>
-        
-        <div className="debug-box">
-          <h3>Original Form Data:</h3>
-          <pre>{JSON.stringify(formData, null, 2)}</pre>
-        </div>
-        
-        {encryptedPayload && (
-          <div className="debug-box">
-            <h3>Encrypted Payload:</h3>
-            <pre className="encrypted-text">{encryptedPayload}</pre>
-          </div>
-        )}
-        
-        {decryptedResponse && (
-          <div className="debug-box">
-            <h3>Server Response / Decrypted Data:</h3>
-            <pre>{JSON.stringify(decryptedResponse, null, 2)}</pre>
-          </div>
-        )}
-      </div>
-    </div>
+      {/* The live regions stay in the page so that screen readers announce what is put in them. */}
+      <div className="error-message" role="alert">{error}</div>
+      <div className="success-message" role="status">{success}</div>
+
+      <section className="exchange" aria-labelledby="exchange-title">
+        <h2 id="exchange-title">What happens to the data</h2>
+
+        <h3>What you typed</h3>
+        <p>The form as it is now, as JSON. It is readable inside this tab.</p>
+        <pre>{JSON.stringify(formData, null, 2)}</pre>
+
+        <h3>What travels over the network</h3>
+        <p>
+          The request body, encrypted as a JWE (AES-256-GCM, with the key wrapped by RSA-OAEP-256).
+          Headers stay readable, including the public key for the reply.
+        </p>
+        {encryptedPayload
+          ? <pre>{encryptedPayload}</pre>
+          : <p className="empty">Nothing yet. Test the encryption or submit the form.</p>}
+
+        <h3>What came back after decryption</h3>
+        <p>
+          {localPreview
+            ? 'Local preview only. Nothing was sent, so this is not a reply from the server.'
+            : 'The server encrypts its reply to this tab, which decrypts it. The reply is not signed, so this does not prove who sent it.'}
+        </p>
+        {decryptedResponse
+          ? <pre>{JSON.stringify(decryptedResponse, null, 2)}</pre>
+          : <p className="empty">No reply to show.</p>}
+      </section>
+    </main>
   );
 };
 
