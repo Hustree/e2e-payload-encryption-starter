@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 import {
   CompactEncrypt,
@@ -10,15 +10,14 @@ import {
   generateKeyPair,
   importJWK,
 } from 'jose';
+import { beforeAll, expect, test, vi } from 'vitest';
 import { HybridEncryptionService } from './hybridEncryptionService';
 
 beforeAll(async () => {
-  // Jest 27's node environment does not expose Web Crypto.
-  Object.defineProperty(global, 'crypto', { value: require('crypto').webcrypto });
   const { publicKey } = await generateKeyPair('RSA-OAEP-256', { extractable: true });
   const jwk = { ...(await exportJWK(publicKey)), kid: 'backend-test', use: 'enc', alg: 'RSA-OAEP-256' };
-  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
-  jest.spyOn(console, 'log').mockImplementation(() => {});
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
+  vi.spyOn(console, 'log').mockImplementation(() => {});
   await HybridEncryptionService.initializeKeys();
 });
 
@@ -55,7 +54,7 @@ const responseFor = async (enc: string) => {
 };
 
 test('refuses a response that is not A256GCM', async () => {
-  jest.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   await expect(
     HybridEncryptionService.decryptResponse(await responseFor('A128GCM')),
   ).rejects.toThrow('Failed to decrypt response');
@@ -70,7 +69,7 @@ test('LIMIT: responses are not signed, so the public key is enough to forge one'
 });
 
 const jwksReturns = async (jwk: object) => {
-  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ keys: [jwk] }) }) as any;
   HybridEncryptionService.clearKeys();
   await HybridEncryptionService.initializeKeys();
 };
@@ -86,7 +85,7 @@ test('LIMIT: the backend key is not pinned, so a swapped JWKS reads the request'
 });
 
 test('refuses a JWKS that has no encryption key', async () => {
-  jest.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   const other = await generateKeyPair('RSA-OAEP-256', { extractable: true });
 
   await expect(

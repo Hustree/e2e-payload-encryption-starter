@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// react-scripts reads PORT too, so one variable moves both.
+// vite.config.ts reads PORT too, so one variable moves both.
 const port = Number(process.env.PORT) || 3000;
 
 export default defineConfig({
